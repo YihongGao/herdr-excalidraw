@@ -9,7 +9,7 @@
 > - Opening beside a pane at side-panel width.
 > - Editing together with an agent: changes merge per element, a CLI for agents, and a Claude Code skill.
 >
-> If upstream takes these changes, use the original.
+> This fork is maintained on its own; the original stays the reference for the editor itself.
 
 ![Excalidraw in a Herdr pane](preview.png)
 
