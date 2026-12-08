@@ -51,6 +51,23 @@ await build({
   plugins: [patchRoughTokenizer],
 });
 
+// Agent CLI: node mods/excalidraw/cli.mjs summary|apply. Self-contained, since the mod is
+// installed by copying mods/excalidraw alone. Node ESM has no require(), which some bundled
+// CommonJS dependencies call, so the banner supplies one.
+await build({
+  entryPoints: [join(root, "src", "cli.js")],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  mainFields: ["module", "main"],
+  conditions: ["production"],
+  alias: { "@excalidraw/math/ellipse": "@excalidraw/math" },
+  banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
+  outfile: join(out, "cli.mjs"),
+  logLevel: "warning",
+  plugins: [patchRoughTokenizer],
+});
+
 // No place in a layout. mod.open:excalidraw drops the launcher from the top like Herdr's own
 // picker; it is as tall as its list, up to 70% of the window.
 await writeFile(join(out, "mod.json"), JSON.stringify({

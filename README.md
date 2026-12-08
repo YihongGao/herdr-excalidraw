@@ -72,9 +72,42 @@ everything · <kbd>⇧0</kbd> back to 100% · − / + in the bottom bar.
 - Every change is saved to the file about half a second later. The bottom bar shows
   *Saved / Unsaved / Saving…*.
 - If the file changes on disk — an agent edits it, `git checkout`, the Excalidraw web app —
-  the pane reloads it. If you had unsaved changes, a notification says so and
-  <kbd>⌘Z</kbd> brings them back.
+  the pane reloads it. If you had unsaved changes, they are merged element by element with the
+  file and saved. A notification appears only when you and the file changed the same element;
+  the newer version wins and <kbd>⌘Z</kbd> brings back the other.
 - Files keep everything they had, including elements this editor can't edit yet.
+
+## Agents
+
+The mod includes a command line tool, so an agent and a person can edit one drawing without the agent
+writing Excalidraw JSON by hand.
+
+```sh
+node ~/.config/herdr-app/mods/excalidraw/cli.mjs summary drawing.excalidraw
+node ~/.config/herdr-app/mods/excalidraw/cli.mjs apply drawing.excalidraw ops.json   # or - for stdin
+```
+
+- `summary` lists each element on one line: id, type, position, size, label, colors, what each
+  arrow connects, and groups.
+- `apply` takes a JSON array of `add`, `update`, `delete`, and `connect` operations. It builds complete
+  elements (bound labels, bound arrows), writes the file in one step, and prints the new ids. If an
+  operation fails, nothing is written.
+- The tool needs Node 18 or later and no `node_modules`. `node build.mjs` bundles it into
+  `mods/excalidraw/cli.mjs`.
+- Text width is estimated, as in the editor, so label boxes are close but not exact.
+
+To teach Claude Code to use it, install the skill:
+
+```sh
+cp -r skills/excalidraw ~/.claude/skills/excalidraw
+```
+
+The skill triggers on `.excalidraw` files, sketches, and wireframes. It tells the agent to read with
+`summary`, edit with `apply`, and look at the result with `herdr-app shot`.
+
+If an agent and you edit the same drawing together, changes merge per element. An agent edit to one
+shape does not undo your edit to another. If you both change the same shape, the newer version wins and a
+notification tells you.
 
 ## Good to know
 
@@ -93,7 +126,10 @@ everything · <kbd>⇧0</kbd> back to 100% · − / + in the bottom bar.
 - `src/main.js` — the pane: launcher and file list, file I/O, tools, pointer and keys, UI.
 - `src/picker.js` — the drawing list (launcher and in-pane).
 - `src/geometry.js` — elements to native paths, text and image boxes, layers.
-- `src/document.js` — reading (with defaults for older files), writing, undo history.
+- `src/document.js` — reading (with defaults for older files), writing, undo history, element merge.
+- `src/cli.js` — the agent command line tool (`summary`, `apply`), bundled to `mods/excalidraw/cli.mjs`.
+- `skills/excalidraw/SKILL.md` — the Claude Code skill for agents.
+- `test/` — `node --test` (merge rules, CLI round trip).
 - `src/shim.js` — browser globals the Excalidraw packages need, and a `setTimeout` queue.
 - `build.mjs` — bundles into `mods/excalidraw/` (committed), patches roughjs for QuickJS,
   copies Excalifont; `--install` copies the mod into Herdr.

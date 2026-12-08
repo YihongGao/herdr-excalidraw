@@ -5114,6 +5114,80 @@ var History = class {
     return clone(next);
   }
 };
+var VOLATILE = /* @__PURE__ */ new Set(["version", "versionNonce", "updated", "index", "seed"]);
+var sig = (el) => !el || el.isDeleted ? "deleted" : JSON.stringify(el, (k2, v2) => VOLATILE.has(k2) ? void 0 : v2);
+function changed(el, base) {
+  const gone = !el || el.isDeleted;
+  const baseGone = !base || base.isDeleted;
+  if (gone || baseGone) return gone !== baseGone;
+  return sig(el) !== sig(base) || el.version !== base.version;
+}
+var tombstone = (el) => el.isDeleted ? el : { ...el, isDeleted: true, version: el.version + 1, versionNonce: hs(), updated: Date.now() };
+var touch = (el, patch) => ({ ...el, ...patch, version: el.version + 1, versionNonce: hs(), updated: Date.now() });
+function mergeElements(base, local, remote, conflicts = []) {
+  const byId = (list) => new Map(list.map((e4) => [e4.id, e4]));
+  const [B2, L3, R2] = [byId(base), byId(local), byId(remote)];
+  const merged = /* @__PURE__ */ new Map();
+  for (const id of /* @__PURE__ */ new Set([...L3.keys(), ...R2.keys()])) {
+    const [b, l, r] = [B2.get(id), L3.get(id), R2.get(id)];
+    const lGone = !l || l.isDeleted;
+    const rGone = !r || r.isDeleted;
+    const lCh = changed(l, b);
+    const rCh = changed(r, b);
+    let pick;
+    if (!lCh && !rCh) pick = l ?? r;
+    else if (!rCh) pick = l;
+    else if (!lCh) pick = rGone ? l && tombstone(l) : r;
+    else if (sig(l) === sig(r)) pick = l ?? r;
+    else {
+      conflicts.push(id);
+      if (rGone) pick = l ?? r;
+      else if (!l) pick = r;
+      else pick = l.version > r.version ? l : r;
+    }
+    if (pick && !(pick.isDeleted && !b)) merged.set(id, pick);
+  }
+  const ordered = [...merged.values()].map((e4) => ({ ...e4 }));
+  const sorted = ordered.every((e4) => typeof e4.index === "string") ? ordered.sort((a, c2) => a.index < c2.index ? -1 : a.index > c2.index ? 1 : 0) : ordered;
+  const result = repairBindings(sorted);
+  Of(result);
+  return result;
+}
+function repairBindings(elements) {
+  const live = new Map(elements.filter((e4) => !e4.isDeleted).map((e4) => [e4.id, e4]));
+  const out = new Map(elements.map((e4) => [e4.id, e4]));
+  const patch = (id, fn) => {
+    const cur = out.get(id);
+    if (cur) out.set(id, fn(cur));
+  };
+  for (const el of elements) {
+    if (el.isDeleted) continue;
+    if (el.type === "text" && el.containerId && !live.has(el.containerId)) {
+      patch(el.id, (t) => tombstone(t));
+    } else if (el.type === "text" && el.containerId) {
+      const c2 = out.get(el.containerId);
+      if (!(c2.boundElements ?? []).some((b) => b.id === el.id)) patch(c2.id, (x2) => touch(x2, { boundElements: [...x2.boundElements ?? [], { type: "text", id: el.id }] }));
+    }
+    if (el.type === "arrow" || el.type === "line") {
+      for (const key of ["startBinding", "endBinding"]) {
+        const b = el[key];
+        if (!b) continue;
+        if (!live.has(b.elementId)) patch(el.id, (a) => touch(a, { [key]: null }));
+        else {
+          const target = out.get(b.elementId);
+          if (!(target.boundElements ?? []).some((x2) => x2.id === el.id)) patch(target.id, (x2) => touch(x2, { boundElements: [...x2.boundElements ?? [], { type: "arrow", id: el.id }] }));
+        }
+      }
+    }
+  }
+  const final = [...out.values()];
+  const alive = new Set(final.filter((e4) => !e4.isDeleted).map((e4) => e4.id));
+  return final.map((e4) => {
+    const refs = e4.boundElements;
+    if (!refs?.some((b) => !alive.has(b.id))) return e4;
+    return touch(e4, { boundElements: refs.filter((b) => alive.has(b.id)) });
+  });
+}
 
 // src/picker.js
 var EXT = ".excalidraw";
@@ -5520,18 +5594,22 @@ var Excalidraw = class extends View {
   async watch(cx, gen) {
     const dir = dirname(this.file);
     for (; ; ) {
-      let changed;
+      let changed2;
       try {
-        changed = await watchFolder(dir);
+        changed2 = await watchFolder(dir);
       } catch {
         return;
       }
       if (this.closed || gen !== this.watchGen) return;
-      if (!changed.some((p2) => samePath(p2, this.file) || samePath(p2, dir) || winPath(p2).endsWith("/" + basename(this.file)))) continue;
+      if (!changed2.some((p2) => samePath(p2, this.file) || samePath(p2, dir) || winPath(p2).endsWith("/" + basename(this.file)))) continue;
       const text = await readTextFile(this.file).catch(() => null);
       if (text != null && text !== this.lastText) await this.applyExternal(text, cx);
     }
   }
+  /**
+   * The file changed on disk. With unsaved local edits, merge per element (see mergeElements)
+   * and save the result; otherwise just load the file.
+   */
   async applyExternal(text, cx) {
     let doc;
     try {
@@ -5540,15 +5618,32 @@ var Excalidraw = class extends View {
       notify({ title: `${basename(this.file)} changed on disk`, body: `Not loaded: ${e4.message}`, level: "warning" });
       return;
     }
+    if (this.editing) this.endEdit(cx, {});
+    let elements = doc.elements;
+    let needsSave = false;
     if (this.dirty) {
-      notify({ title: `${basename(this.file)} changed on disk`, body: "Loaded the file's version; undo brings back your unsaved changes.", level: "warning" });
+      let base = [];
+      try {
+        base = this.lastText == null ? [] : parseDocument(this.lastText).elements;
+      } catch {
+      }
+      const conflicts = [];
+      elements = mergeElements(base, this.scene.getElementsIncludingDeleted(), doc.elements, conflicts);
+      needsSave = serializeDocument({ ...doc, elements }) !== text;
+      if (conflicts.length) {
+        notify({
+          title: `${basename(this.file)} changed on disk`,
+          body: `${conflicts.length} element${conflicts.length === 1 ? " was" : "s were"} edited both here and on disk; kept the newer version of each.`,
+          level: "warning"
+        });
+      }
     }
-    if (this.editing) this.endEdit(cx, { discard: true });
     this.history.record(this.scene.getElementsIncludingDeleted());
-    this.doc = doc;
+    this.doc = { ...doc, elements };
     this.lastText = text;
-    this.dirty = false;
-    this.scene.replaceAllElements(doc.elements);
+    this.dirty = needsSave;
+    if (needsSave) this.saveAt = Date.now();
+    this.scene.replaceAllElements(elements);
     const live = this.map();
     this.selected = new Set([...this.selected].filter((id) => live.has(id)));
     this.pointer = null;

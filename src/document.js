@@ -111,3 +111,91 @@ export class History {
     return clone(next);
   }
 }
+
+// ---- merging --------------------------------------------------------------------------
+
+// Fields that change without the element changing meaning. `index` is excluded because
+// loading may renumber it; a real reorder bumps `version` anyway. `seed` is random for
+// elements a file gave none, so two parses of one text disagree on it.
+const VOLATILE = new Set(["version", "versionNonce", "updated", "index", "seed"]);
+const sig = (el) => (!el || el.isDeleted ? "deleted" : JSON.stringify(el, (k, v) => (VOLATILE.has(k) ? undefined : v)));
+// An element differs from the base when it appeared, vanished, or its version or content moved.
+function changed(el, base) {
+  const gone = !el || el.isDeleted;
+  const baseGone = !base || base.isDeleted;
+  if (gone || baseGone) return gone !== baseGone;
+  return sig(el) !== sig(base) || el.version !== base.version;
+}
+const tombstone = (el) => (el.isDeleted ? el : { ...el, isDeleted: true, version: el.version + 1, versionNonce: randomInteger(), updated: Date.now() });
+const touch = (el, patch) => ({ ...el, ...patch, version: el.version + 1, versionNonce: randomInteger(), updated: Date.now() });
+
+/**
+ * Three-way merge of element lists by id. `base` is what the editor last loaded or saved,
+ * `local` the scene (deleted elements included), `remote` the file now. A side that changed
+ * an element alone wins; if both changed it the higher `version` wins and a tie goes to
+ * remote (those ids are pushed onto `conflicts`). Added elements are kept; an element the
+ * file dropped goes unless it was changed locally.
+ */
+export function mergeElements(base, local, remote, conflicts = []) {
+  const byId = (list) => new Map(list.map((e) => [e.id, e]));
+  const [B, L, R] = [byId(base), byId(local), byId(remote)];
+  const merged = new Map();
+  for (const id of new Set([...L.keys(), ...R.keys()])) {
+    const [b, l, r] = [B.get(id), L.get(id), R.get(id)];
+    const lGone = !l || l.isDeleted;
+    const rGone = !r || r.isDeleted;
+    const lCh = changed(l, b);
+    const rCh = changed(r, b);
+    let pick;
+    if (!lCh && !rCh) pick = l ?? r;
+    else if (!rCh) pick = l;
+    else if (!lCh) pick = rGone ? l && tombstone(l) : r;
+    else if (sig(l) === sig(r)) pick = l ?? r;
+    else {
+      conflicts.push(id);
+      if (rGone) pick = l ?? r;
+      else if (!l) pick = r;
+      else pick = l.version > r.version ? l : r;
+    }
+    if (pick && !(pick.isDeleted && !b)) merged.set(id, pick);
+  }
+  const ordered = [...merged.values()].map((e) => ({ ...e }));
+  const sorted = ordered.every((e) => typeof e.index === "string") ? ordered.sort((a, c) => (a.index < c.index ? -1 : a.index > c.index ? 1 : 0)) : ordered;
+  const result = repairBindings(sorted);
+  syncInvalidIndices(result);
+  return result;
+}
+
+/** Makes bound text, arrow bindings and `boundElements` agree after elements came from two sides. */
+function repairBindings(elements) {
+  const live = new Map(elements.filter((e) => !e.isDeleted).map((e) => [e.id, e]));
+  const out = new Map(elements.map((e) => [e.id, e]));
+  const patch = (id, fn) => { const cur = out.get(id); if (cur) out.set(id, fn(cur)); };
+  for (const el of elements) {
+    if (el.isDeleted) continue;
+    if (el.type === "text" && el.containerId && !live.has(el.containerId)) {
+      patch(el.id, (t) => tombstone(t));
+    } else if (el.type === "text" && el.containerId) {
+      const c = out.get(el.containerId);
+      if (!(c.boundElements ?? []).some((b) => b.id === el.id)) patch(c.id, (x) => touch(x, { boundElements: [...(x.boundElements ?? []), { type: "text", id: el.id }] }));
+    }
+    if (el.type === "arrow" || el.type === "line") {
+      for (const key of ["startBinding", "endBinding"]) {
+        const b = el[key];
+        if (!b) continue;
+        if (!live.has(b.elementId)) patch(el.id, (a) => touch(a, { [key]: null }));
+        else {
+          const target = out.get(b.elementId);
+          if (!(target.boundElements ?? []).some((x) => x.id === el.id)) patch(target.id, (x) => touch(x, { boundElements: [...(x.boundElements ?? []), { type: "arrow", id: el.id }] }));
+        }
+      }
+    }
+  }
+  const final = [...out.values()];
+  const alive = new Set(final.filter((e) => !e.isDeleted).map((e) => e.id));
+  return final.map((e) => {
+    const refs = e.boundElements;
+    if (!refs?.some((b) => !alive.has(b.id))) return e;
+    return touch(e, { boundElements: refs.filter((b) => alive.has(b.id)) });
+  });
+}
