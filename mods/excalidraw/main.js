@@ -4820,11 +4820,13 @@ var MIN_ZOOM = 0.1;
 var MAX_ZOOM = 30;
 var dirname = (p2) => p2.slice(0, p2.lastIndexOf("/")) || "/";
 var basename = (p2) => p2.slice(p2.lastIndexOf("/") + 1);
-var samePath = (a, b) => a === b || a === `/private${b}` || `/private${a}` === b;
+var winPath = (p2) => p2.replace(/\\/g, "/").replace(/^([a-z]):/, (_m, d) => d.toUpperCase() + ":");
+var samePath = (a, b) => (a = winPath(a), b = winPath(b), a === b || a === `/private${b}` || `/private${a}` === b);
 function resolveFile(file) {
   if (typeof file !== "string" || !file.trim()) return null;
   const f2 = file.trim();
   if (f2 === "~" || f2.startsWith("~/")) return home2() + f2.slice(1);
+  if (/^[A-Za-z]:[\\/]/.test(f2)) return winPath(f2);
   return f2.startsWith("/") ? f2 : null;
 }
 var rectPath = (x1, y1, x2, y22, width, dash) => {
@@ -4887,7 +4889,7 @@ var Excalidraw = class extends View {
   }
   // ---- choosing a drawing ------------------------------------------------------------
   openFile(file, cx) {
-    this.file = file;
+    this.file = winPath(file);
     this.status = "loading";
     this.picker = null;
     this.history = new History();
@@ -4982,6 +4984,11 @@ var Excalidraw = class extends View {
   scale() {
     return this.vz * this.herdrZoom();
   }
+  // Herdr (0.1.20+) applies its own zoom when it paints a path, so paths are built at view zoom
+  // only. Pointer positions and sizes are window px, so toScene() still divides by scale().
+  pathScale() {
+    return this.vz;
+  }
   toScene(local) {
     const s = this.scale();
     return { x: local.x / s - this.scrollX, y: local.y / s - this.scrollY };
@@ -5040,7 +5047,7 @@ var Excalidraw = class extends View {
         return;
       }
       if (this.closed || gen !== this.watchGen) return;
-      if (!changed.some((p2) => samePath(p2, this.file))) continue;
+      if (!changed.some((p2) => samePath(p2, this.file) || samePath(p2, dir) || winPath(p2).endsWith("/" + basename(this.file)))) continue;
       const text = await readTextFile(this.file).catch(() => null);
       if (text != null && text !== this.lastText) await this.applyExternal(text, cx);
     }
@@ -5134,7 +5141,7 @@ var Excalidraw = class extends View {
   }
   /** Rebuilds the static layers from every element not drawn live. */
   rebuild(cx) {
-    const scale = this.scale();
+    const scale = this.pathScale();
     const els = this.elements().filter((e4) => !this.active.has(e4.id));
     this.layers = buildLayers(els, this.map(), scale, this.shapeOptions());
     this.builtVz = this.vz;
@@ -5161,7 +5168,7 @@ var Excalidraw = class extends View {
   }
   /** Elements being drawn or dragged, the selection outline, the marquee. */
   renderLive() {
-    const s = this.scale();
+    const s = this.pathScale();
     const map = this.map();
     const els = [...this.active].map((id) => map.get(id)).filter(Boolean);
     const draw = buildLayers(els, map, s, this.shapeOptions()).flatMap((l) => l.draw);
@@ -5787,9 +5794,9 @@ var Excalidraw = class extends View {
     }
     const k2 = e4.keystroke;
     const map = this.map();
-    if (k2 === "cmd-z") return this.undo(cx);
-    if (k2 === "cmd-shift-z" || k2 === "cmd-y") return this.redo(cx);
-    if (k2 === "cmd-a") {
+    if (k2 === "cmd-z" || k2 === "ctrl-z") return this.undo(cx);
+    if (k2 === "cmd-shift-z" || k2 === "cmd-y" || k2 === "ctrl-y") return this.redo(cx);
+    if (k2 === "cmd-a" || k2 === "ctrl-a") {
       this.tool = "selection";
       this.selected = new Set(this.elements().filter((el) => !(el.type === "text" && el.containerId)).map((el) => el.id));
       cx.notify(this.liveView);

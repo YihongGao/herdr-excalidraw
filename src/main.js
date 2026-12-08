@@ -78,12 +78,15 @@ const MAX_ZOOM = 30;
 const dirname = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
 const basename = (p) => p.slice(p.lastIndexOf("/") + 1);
 // macOS reports /tmp paths as /private/tmp in file events.
-const samePath = (a, b) => a === b || a === `/private${b}` || `/private${a}` === b;
+// Windows paths come with backslashes and either drive-letter case; compare and store them one way.
+const winPath = (p) => p.replace(/\\/g, "/").replace(/^([a-z]):/, (_m, d) => d.toUpperCase() + ":");
+const samePath = (a, b) => (a = winPath(a), b = winPath(b), a === b || a === `/private${b}` || `/private${a}` === b);
 
 function resolveFile(file) {
   if (typeof file !== "string" || !file.trim()) return null;
   const f = file.trim();
   if (f === "~" || f.startsWith("~/")) return home() + f.slice(1);
+  if (/^[A-Za-z]:[\\/]/.test(f)) return winPath(f);
   return f.startsWith("/") ? f : null;
 }
 
@@ -150,7 +153,7 @@ export default class Excalidraw extends View {
   // ---- choosing a drawing ------------------------------------------------------------
 
   openFile(file, cx) {
-    this.file = file;
+    this.file = winPath(file);
     this.status = "loading";
     this.picker = null;
     this.history = new History();
@@ -246,6 +249,9 @@ export default class Excalidraw extends View {
   herdrZoom() { return Number(settings()?.zoom) || 1; }
   /** GPUI pixels (paths, pointer positions) per scene unit. */
   scale() { return this.vz * this.herdrZoom(); }
+  // Herdr (0.1.20+) applies its own zoom when it paints a path, so paths are built at view zoom
+  // only. Pointer positions and sizes are window px, so toScene() still divides by scale().
+  pathScale() { return this.vz; }
   toScene(local) { const s = this.scale(); return { x: local.x / s - this.scrollX, y: local.y / s - this.scrollY }; }
   map() { return this.scene.getNonDeletedElementsMap(); }
   elements() { return this.scene.getNonDeletedElements(); }
@@ -289,7 +295,8 @@ export default class Excalidraw extends View {
       let changed;
       try { changed = await watchFolder(dir); } catch { return; }
       if (this.closed || gen !== this.watchGen) return;
-      if (!changed.some((p) => samePath(p, this.file))) continue;
+      // Windows reports the folder itself ("refresh everything") or paths in another form.
+      if (!changed.some((p) => samePath(p, this.file) || samePath(p, dir) || winPath(p).endsWith("/" + basename(this.file)))) continue;
       const text = await readTextFile(this.file).catch(() => null);
       if (text != null && text !== this.lastText) await this.applyExternal(text, cx);
     }
@@ -389,7 +396,7 @@ export default class Excalidraw extends View {
 
   /** Rebuilds the static layers from every element not drawn live. */
   rebuild(cx) {
-    const scale = this.scale();
+    const scale = this.pathScale();
     const els = this.elements().filter((e) => !this.active.has(e.id));
     this.layers = buildLayers(els, this.map(), scale, this.shapeOptions());
     this.builtVz = this.vz;
@@ -422,7 +429,7 @@ export default class Excalidraw extends View {
 
   /** Elements being drawn or dragged, the selection outline, the marquee. */
   renderLive() {
-    const s = this.scale();
+    const s = this.pathScale();
     const map = this.map();
     const els = [...this.active].map((id) => map.get(id)).filter(Boolean);
     const draw = buildLayers(els, map, s, this.shapeOptions()).flatMap((l) => l.draw);
@@ -1092,9 +1099,9 @@ export default class Excalidraw extends View {
     }
     const k = e.keystroke;
     const map = this.map();
-    if (k === "cmd-z") return this.undo(cx);
-    if (k === "cmd-shift-z" || k === "cmd-y") return this.redo(cx);
-    if (k === "cmd-a") { this.tool = "selection"; this.selected = new Set(this.elements().filter((el) => !(el.type === "text" && el.containerId)).map((el) => el.id)); cx.notify(this.liveView); cx.notify(); return; }
+    if (k === "cmd-z" || k === "ctrl-z") return this.undo(cx);
+    if (k === "cmd-shift-z" || k === "cmd-y" || k === "ctrl-y") return this.redo(cx);
+    if (k === "cmd-a" || k === "ctrl-a") { this.tool = "selection"; this.selected = new Set(this.elements().filter((el) => !(el.type === "text" && el.containerId)).map((el) => el.id)); cx.notify(this.liveView); cx.notify(); return; }
     // Herdr owns cmd-= / cmd-- / cmd-0 (its own zoom); the canvas zooms with shift-0 and the wheel.
     // Shift+1 / Shift+0 arrive as "!" / ")" with shift already consumed (US layout), or as the
     // digit with shift held on layouts that type something else there.
