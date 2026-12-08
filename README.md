@@ -49,7 +49,7 @@ herdr-app do pane.split --direction right --mod excalidraw --props '{"file":"/ab
 
 | Tool | Key | |
 |---|---|---|
-| ↖ Select | <kbd>V</kbd> <kbd>1</kbd> | click a shape (inside or on its outline), shift-click, drag a box from empty canvas; drag to move; double-click a shape to label it |
+| ↖ Select | <kbd>V</kbd> <kbd>1</kbd> | click a shape (inside or on its outline), shift-click, drag a box from empty canvas; drag to move; drag a handle to resize (<kbd>Shift</kbd> keeps the proportions, <kbd>Alt</kbd> resizes from the center) or the round one to rotate (<kbd>Shift</kbd> snaps to 15°); double-click a shape to label it |
 | ✋ Hand | <kbd>H</kbd>, or hold <kbd>Space</kbd> | drag to pan |
 | ▭ ◇ ◯ Shapes | <kbd>R</kbd> <kbd>D</kbd> <kbd>O</kbd> | drag; <kbd>Shift</kbd> for square / circle |
 | → ╱ Arrow, line | <kbd>A</kbd> <kbd>L</kbd> | drag; an arrow dropped on shapes sticks to them |
@@ -78,7 +78,7 @@ everything · <kbd>⇧0</kbd> back to 100% · − / + in the bottom bar.
 
 ## Good to know
 
-- Not here yet: resize and rotate handles, editing multi-point lines and elbow arrows, adding
+- Not here yet: editing multi-point lines and elbow arrows, adding
   images, libraries, export. Such elements still show and are kept when saving.
 - Clicking inside an unfilled shape selects it (Excalidraw only reacts to the outline), so a
   drag-to-select box has to start on empty canvas, outside any shape.

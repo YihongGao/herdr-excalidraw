@@ -77,7 +77,7 @@ Choosing a drawing:
 
 | Tool | Key | Does |
 |---|---|---|
-| Select | `v` `1` | click selects (a group selects whole; text in a shape selects the shape; a click that hits nothing inside an unfilled rectangle, diamond or ellipse selects the smallest such shape around it), shift-click toggles, drag on empty canvas box-selects, drag a selection to move it, double-click text or inside a rectangle/diamond/ellipse to edit its label (the shape gets one if it has none), double-click empty canvas for new text |
+| Select | `v` `1` | click selects (a group selects whole; text in a shape selects the shape; a click that hits nothing inside an unfilled rectangle, diamond or ellipse selects the smallest such shape around it), shift-click toggles, drag on empty canvas box-selects, drag a selection to move it, drag one of its eight square handles to resize it (shift keeps the aspect ratio, alt resizes from the center; text resizes by font size) or the round handle above it to rotate it (shift snaps to 15°); a selection of several has the same handles on its common bounds; handles stay 8px on screen at any zoom, and the side handles are left out while the selection is under 40px across on screen, double-click text or inside a rectangle/diamond/ellipse to edit its label (the shape gets one if it has none), double-click empty canvas for new text |
 | Hand | `h`, hold `space` | drag pans; the middle button pans with any tool |
 | Rectangle, diamond, ellipse | `r` `2`, `d` `3`, `o` `4` | drag from a corner; shift makes it square |
 | Arrow, line | `a` `5`, `l` `6` | drag start to end; an arrow end dropped on or in a shape binds to it and snaps 4px off its outline |
@@ -91,6 +91,7 @@ Choosing a drawing:
   deleted shapes come loose). Arrow keys nudge by 1 (shift: 10). `enter` edits the selected
   text or the selected shape's text. `escape` clears the selection and returns to Select.
   `cmd-a` selects everything. `cmd-z` undoes, `cmd-shift-z` and `cmd-y` redo (100 steps).
+- Resizing and rotating (`src/transform.js`, on `@excalidraw/element`'s `transformElements`) carry the text inside a shape and keep attached arrows attached, as moving does; the whole drag is one undo step. Handles take the pointer before any element under them.
 - Moving shapes drags the text inside them and keeps attached arrows attached. Moving an arrow
   without the shapes it is attached to detaches it.
 - The panel sets the style of the selection (one undo step) and of what you draw next.
@@ -190,7 +191,7 @@ Choosing a drawing:
   Hangul; it falls back to a system font. Mod fonts load at Herdr start or on a look change.
 - With a Korean input method on, a tool shortcut letter can stay in the composition and land
   at the end of the next text typed.
-- Not built: resize and rotate handles, multi-point line editing, elbow arrows, adding images,
+- Not built: multi-point line editing, elbow arrows, adding images,
   libraries, export. Those elements still draw and round-trip.
 
 ## Done when
