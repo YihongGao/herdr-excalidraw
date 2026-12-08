@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/transform.test.mjs",
+    "test": "node --test test/transform.test.mjs test/merge.test.mjs test/cli.test.mjs",
     "install-mod": "node build.mjs --install"
   },
   "dependencies": {
