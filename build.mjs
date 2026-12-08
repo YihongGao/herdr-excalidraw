@@ -5,8 +5,9 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL(".", import.meta.url).pathname;
+const root = fileURLToPath(new URL(".", import.meta.url));
 const out = join(root, "mods", "excalidraw");
 const appHome = process.env.HERDR_APP_HOME ?? join(homedir(), ".config", "herdr-app");
 
