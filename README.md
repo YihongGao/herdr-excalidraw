@@ -8,8 +8,6 @@
 > - Resize and rotate handles on the selection.
 > - Opening beside a pane at side-panel width.
 > - Editing together with an agent: changes merge per element, a CLI for agents, and a Claude Code skill.
->
-> This fork is maintained on its own; the original stays the reference for the editor itself.
 
 ![Excalidraw in a Herdr pane](preview.png)
 
