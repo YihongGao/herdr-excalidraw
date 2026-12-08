@@ -80,6 +80,7 @@ const basename = (p) => p.slice(p.lastIndexOf("/") + 1);
 // macOS reports /tmp paths as /private/tmp in file events.
 // Windows paths come with backslashes and either drive-letter case; compare and store them one way.
 const winPath = (p) => p.replace(/\\/g, "/").replace(/^([a-z]):/, (_m, d) => d.toUpperCase() + ":");
+const SIDECAR_WIDTH = 420;
 const samePath = (a, b) => (a = winPath(a), b = winPath(b), a === b || a === `/private${b}` || `/private${a}` === b);
 
 function resolveFile(file) {
@@ -143,6 +144,9 @@ export default class Excalidraw extends View {
     // Opened with mod.open: a launcher overlay. Drawings it opens go beside the pane it was opened from.
     this.overlay = p.overlay ?? null;
     this.fromPane = this.overlay ? focused()?.pane ?? null : null;
+    // Opened beside a pane: narrow to a side panel once, like Files and Changes (Herdr has no
+    // way for a mod to join that panel without the person cloning the shipped layout).
+    this.fitSidecar = Boolean(p.sidecar);
     cx.timer.every(200, (cx) => this.tick(cx));
     // A pane remembers the drawing chosen in it (props carry the one it was opened with).
     const file = resolveFile(p.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
@@ -210,9 +214,8 @@ export default class Excalidraw extends View {
       this.openFile(path, cx);
       return;
     }
-    const spec = { mod: "excalidraw", props: { file: path } };
-    if (tab || !this.fromPane) run("tab.new", { name: basename(path), ...spec });
-    else run("pane.split", { direction: "right", pane: this.fromPane, ...spec });
+    if (tab || !this.fromPane) run("tab.new", { name: basename(path), mod: "excalidraw", props: { file: path } });
+    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: { file: path, sidecar: true } });
     closeOverlay(this.overlay);
   }
 
@@ -245,6 +248,17 @@ export default class Excalidraw extends View {
   }
 
   // ---- coordinates -------------------------------------------------------------------
+
+  /** Moves this pane's left border so it is SIDECAR_WIDTH wide; only right after it was split off. */
+  narrowToSidecar(size) {
+    if (!this.fitSidecar) return;
+    this.fitSidecar = false;
+    // A fresh split has the focus; a pane restored at startup does not and keeps its width.
+    const pane = panes().find((p) => p.mod === "excalidraw" && p.focused);
+    // size is window px; pane.resize moves borders in px at Herdr's zoom.
+    const px = Math.round(size.width / this.herdrZoom() - SIDECAR_WIDTH);
+    if (pane && px > 8) run("pane.resize", { direction: "right", pane: pane.pane, px });
+  }
 
   herdrZoom() { return Number(settings()?.zoom) || 1; }
   /** GPUI pixels (paths, pointer positions) per scene unit. */
@@ -468,7 +482,7 @@ export default class Excalidraw extends View {
   render(_cx) {
     const t = theme();
     const root = div().id("excalidraw").size_full().relative().overflow_hidden().bg(t.background ?? "#ffffff")
-      .on_size_change((size, cx) => { this.size = size; cx.notify(); });
+      .on_size_change((size, cx) => { this.size = size; this.narrowToSidecar(size); cx.notify(); });
     if (this.status === "pick") {
       const list = this.picker.render(t, this.pickerActions(), this.overlay
         ? { title: "Open a drawing", escHint: true }

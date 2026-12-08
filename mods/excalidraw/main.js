@@ -4821,6 +4821,7 @@ var MAX_ZOOM = 30;
 var dirname = (p2) => p2.slice(0, p2.lastIndexOf("/")) || "/";
 var basename = (p2) => p2.slice(p2.lastIndexOf("/") + 1);
 var winPath = (p2) => p2.replace(/\\/g, "/").replace(/^([a-z]):/, (_m, d) => d.toUpperCase() + ":");
+var SIDECAR_WIDTH = 420;
 var samePath = (a, b) => (a = winPath(a), b = winPath(b), a === b || a === `/private${b}` || `/private${a}` === b);
 function resolveFile(file) {
   if (typeof file !== "string" || !file.trim()) return null;
@@ -4882,6 +4883,7 @@ var Excalidraw = class extends View {
     const p2 = props() ?? {};
     this.overlay = p2.overlay ?? null;
     this.fromPane = this.overlay ? focused()?.pane ?? null : null;
+    this.fitSidecar = Boolean(p2.sidecar);
     cx.timer.every(200, (cx2) => this.tick(cx2));
     const file = resolveFile(p2.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
     if (file) this.openFile(file, cx);
@@ -4941,9 +4943,8 @@ var Excalidraw = class extends View {
       this.openFile(path, cx);
       return;
     }
-    const spec = { mod: "excalidraw", props: { file: path } };
-    if (tab || !this.fromPane) run("tab.new", { name: basename(path), ...spec });
-    else run("pane.split", { direction: "right", pane: this.fromPane, ...spec });
+    if (tab || !this.fromPane) run("tab.new", { name: basename(path), mod: "excalidraw", props: { file: path } });
+    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: { file: path, sidecar: true } });
     closeOverlay(this.overlay);
   }
   pickerActions() {
@@ -4977,6 +4978,14 @@ var Excalidraw = class extends View {
     cx.notify();
   }
   // ---- coordinates -------------------------------------------------------------------
+  /** Moves this pane's left border so it is SIDECAR_WIDTH wide; only right after it was split off. */
+  narrowToSidecar(size) {
+    if (!this.fitSidecar) return;
+    this.fitSidecar = false;
+    const pane = panes().find((p2) => p2.mod === "excalidraw" && p2.focused);
+    const px = Math.round(size.width / this.herdrZoom() - SIDECAR_WIDTH);
+    if (pane && px > 8) run("pane.resize", { direction: "right", pane: pane.pane, px });
+  }
   herdrZoom() {
     return Number(settings()?.zoom) || 1;
   }
@@ -5206,6 +5215,7 @@ var Excalidraw = class extends View {
     const t = theme();
     const root = div2().id("excalidraw").size_full().relative().overflow_hidden().bg(t.background ?? "#ffffff").on_size_change((size, cx) => {
       this.size = size;
+      this.narrowToSidecar(size);
       cx.notify();
     });
     if (this.status === "pick") {
