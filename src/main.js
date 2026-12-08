@@ -29,7 +29,7 @@ import {
 import { ROUNDNESS, FONT_FAMILY, getLineHeight } from "@excalidraw/common";
 import { buildLayers, toColor, fontName } from "./geometry.js";
 import { Picker } from "./picker.js";
-import { History, emptyDocument, parseDocument, serializeDocument } from "./document.js";
+import { History, emptyDocument, mergeElements, parseDocument, serializeDocument } from "./document.js";
 
 // There is no text measuring API in Herdr mods. Excalidraw sizes text boxes with this:
 // Excalifont averages ~0.55em per Latin glyph; CJK and Hangul take a full em.
@@ -302,21 +302,40 @@ export default class Excalidraw extends View {
     }
   }
 
+  /**
+   * The file changed on disk. With unsaved local edits, merge per element (see mergeElements)
+   * and save the result; otherwise just load the file.
+   */
   async applyExternal(text, cx) {
     let doc;
     try { doc = parseDocument(text); } catch (e) {
       notify({ title: `${basename(this.file)} changed on disk`, body: `Not loaded: ${e.message}`, level: "warning" });
       return;
     }
+    // Text being typed is part of the local edits: commit it rather than throw it away.
+    if (this.editing) this.endEdit(cx, {});
+    let elements = doc.elements;
+    let needsSave = false;
     if (this.dirty) {
-      notify({ title: `${basename(this.file)} changed on disk`, body: "Loaded the file's version; undo brings back your unsaved changes.", level: "warning" });
+      let base = [];
+      try { base = this.lastText == null ? [] : parseDocument(this.lastText).elements; } catch {}
+      const conflicts = [];
+      elements = mergeElements(base, this.scene.getElementsIncludingDeleted(), doc.elements, conflicts);
+      needsSave = serializeDocument({ ...doc, elements }) !== text;
+      if (conflicts.length) {
+        notify({
+          title: `${basename(this.file)} changed on disk`,
+          body: `${conflicts.length} element${conflicts.length === 1 ? " was" : "s were"} edited both here and on disk; kept the newer version of each.`,
+          level: "warning",
+        });
+      }
     }
-    if (this.editing) this.endEdit(cx, { discard: true });
     this.history.record(this.scene.getElementsIncludingDeleted());
-    this.doc = doc;
+    this.doc = { ...doc, elements };
     this.lastText = text;
-    this.dirty = false;
-    this.scene.replaceAllElements(doc.elements);
+    this.dirty = needsSave;
+    if (needsSave) this.saveAt = Date.now();
+    this.scene.replaceAllElements(elements);
     const live = this.map();
     this.selected = new Set([...this.selected].filter((id) => live.has(id)));
     this.pointer = null;
@@ -367,7 +386,8 @@ export default class Excalidraw extends View {
       if (this.saveAt === seq) this.dirty = false;
       this.saveError = null;
     } catch (e) {
-      // A stale `expected` means the file changed under us: take the disk version.
+      // A stale `expected` means the file changed under us: merge the disk version in; the
+      // merged result is saved on the next tick.
       const disk = await readTextFile(this.file).catch(() => null);
       if (disk != null && disk !== this.lastText) await this.applyExternal(disk, cx);
       else this.saveError = String(e?.message ?? e);
