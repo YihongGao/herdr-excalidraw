@@ -7,5 +7,15 @@
     "offset": 40,
     "width": 560,
     "height": 0.7
-  }
+  },
+  "palette": [
+    {
+      "title": "Excalidraw: open a drawing",
+      "command": "mod.open",
+      "args": {
+        "name": "excalidraw"
+      },
+      "words": "draw whiteboard sketch diagram"
+    }
+  ]
 }
