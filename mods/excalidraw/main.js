@@ -29,7 +29,7 @@ import { View, div as div2, PathBuilder as PathBuilder2, image, svg } from "gpui
 import { TextareaState, Textarea } from "gpui-base";
 import { props, settings, theme, readTextFile, writeTextFile as writeTextFile2, watchFolder, notify, home as home2, appHome, run, focused, panes, closeOverlay } from "herdr";
 import { Buffer } from "buffer";
-import * as fs2 from "fs/promises";
+import * as fs3 from "fs/promises";
 
 // node_modules/@excalidraw/math/dist/prod/index.js
 var y = 1e-4;
@@ -499,6 +499,7 @@ var ee = (e4) => {
       return [t, L2];
   }
 };
+var tn = 1;
 var nn2 = 20;
 var rn2 = T2.Excalifont;
 var on2 = "left";
@@ -2042,10 +2043,17 @@ var Qe2 = (e4, t, n) => {
   return { width: fa(i, t), height: r };
 };
 var ua = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".toLocaleUpperCase();
+var pa = (e4, t) => {
+  let n = wu(e4);
+  return n === 0 ? Qe2(ua.split("").join(`
+`), e4, t).width + $n * 2 : n + $n * 2;
+};
+var Ni = (e4, t) => Qe2("", e4, t).width + $n * 2;
 var tr2 = (e4) => us(e4).replace(/\t/g, "        ");
 var nr = (e4) => tr2(e4).split(`
 `);
 var zi = (e4, t) => e4 * t;
+var ma = (e4, t) => zi(e4, t) + $n * 2;
 var Ri;
 var Rx = (e4) => {
   Ri = e4;
@@ -2086,6 +2094,12 @@ var Pn = /* @__PURE__ */ (() => {
     e4[o] = [];
   } };
 })();
+var wu = (e4) => {
+  let t = Pn.getCache(e4);
+  if (!t) return 0;
+  let n = t.filter((i) => i !== void 0);
+  return Math.max(...n);
+};
 P();
 var Hi;
 var or;
@@ -3087,6 +3101,14 @@ var eo = (e4, t, n) => {
   let [i, o] = Ar(e4);
   return w(p(t.x + t.width * i, t.y + t.height * o), me2(t, n), t.angle);
 };
+var Jp = (e4, t) => {
+  let n = e4.startBinding && t.get(e4.startBinding.elementId), i = e4.endBinding && t.get(e4.endBinding.elementId), o = n && e4.startBinding ? eo(e4.startBinding.fixedPoint, n, t) : p(e4.x + e4.points[0][0], e4.y + e4.points[0][1]), r = i && e4.endBinding ? eo(e4.endBinding.fixedPoint, i, t) : p(e4.x + e4.points[e4.points.length - 1][0], e4.y + e4.points[e4.points.length - 1][1]);
+  return [o, r];
+};
+var qa = (e4, t) => {
+  let [n, i] = Jp(e4, t);
+  return [Y3.pointFromAbsoluteCoords(e4, n, t), Y3.pointFromAbsoluteCoords(e4, i, t)];
+};
 var Ar = (e4) => e4 && (Math.abs(e4[0] - 0.5) < 1e-4 || Math.abs(e4[1] - 0.5) < 1e-4) ? e4.map((t) => Math.abs(t - 0.5) < 1e-4 ? 0.5001 : t) : e4;
 var Dr = ({ points: e4 }) => {
   let t = e4[0][0], n = e4[0][1];
@@ -3458,6 +3480,7 @@ var Ae2 = (e4, t) => {
   for (let i of e4.values()) bm(i, t) && n.push(i);
   return n;
 };
+var gl = (e4) => e4.groupIds.length > 0;
 var Jy = (function() {
   let e4 = null, t = null, n = null, i = (o, r) => (n != null && o === e4 && r.selectedElementIds === t || (n = o.some((s) => r.selectedElementIds[s.id]), e4 = o, t = r.selectedElementIds), n);
   return i.clearCache = () => {
@@ -3914,6 +3937,10 @@ var Lr = (e4, t) => {
   let n = sn2.generator(), i = e4.roundness == null ? n.linearPath(t, Re2(e4)) : n.curve(t, Re2(e4)), o = gt2(i), [r, s, a, l] = si(o);
   return [r + e4.x, s + e4.y, a + e4.x, l + e4.y];
 };
+var Ct2 = (e4) => {
+  let [t, n, i, o] = tt2(e4);
+  return { minX: t, minY: n, maxX: i, maxY: o, width: i - t, height: o - n, midX: (t + i) / 2, midY: (n + o) / 2 };
+};
 var ct2 = (e4) => p(e4[0] + (e4[2] - e4[0]) / 2, e4[1] + (e4[3] - e4[1]) / 2);
 var Ve2 = (e4, t, n) => {
   let i = { minX: e4.x, minY: e4.y, maxX: e4.x + e4.width, maxY: e4.y + e4.height, midX: e4.x + e4.width / 2, midY: e4.y + e4.height / 2 }, o = me2(e4, t), [r, s] = w(p(i.minX, i.minY), o, e4.angle), [a, l] = w(p(i.maxX, i.minY), o, e4.angle), [c2, d] = w(p(i.maxX, i.maxY), o, e4.angle), [u2, p2] = w(p(i.minX, i.maxY), o, e4.angle), m = [Math.min(r, a, c2, u2), Math.min(s, l, d, p2), Math.max(r, a, c2, u2), Math.max(s, l, d, p2)];
@@ -3952,6 +3979,25 @@ P();
 P();
 P();
 P();
+var Vr = (e4, t = 0) => {
+  if (e4 == null || typeof e4 != "object") return e4;
+  let n = Object.prototype.toString.call(e4);
+  if (n === "[object Object]") {
+    let i = typeof e4.constructor == "function" ? Object.create(Object.getPrototypeOf(e4)) : {};
+    for (let o in e4) if (e4.hasOwnProperty(o)) {
+      if (t === 0 && (o === "shape" || o === "canvas")) continue;
+      i[o] = Vr(e4[o], t + 1);
+    }
+    return i;
+  }
+  if (Array.isArray(e4)) {
+    let i = e4.length, o = new Array(i);
+    for (; i--; ) o[i] = Vr(e4[i], t + 1);
+    return o;
+  }
+  return A2.DEV && n !== "[object Object]" && n !== "[object Array]" && n.startsWith("[object ") && console.warn(`_deepCloneElement: unexpected object type ${n}. This value will not be cloned!`), e4;
+};
+var $r = (e4) => Vr(e4);
 P();
 P();
 var lc = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -4311,8 +4357,348 @@ var Gc = (e4) => e4.elbowed ? { ...nt2(e4.type, e4), points: e4.points || [], la
 P();
 P();
 P();
+var vI = (e4, t, n, i, o, r, s, a, l, c2, d) => {
+  let u2 = i.getNonDeletedElementsMap();
+  if (n.length === 1) {
+    let [p2] = n;
+    if (t === "rotation") G(p2) || (Vh(p2, i, a, l, o), Xe2(p2, i));
+    else if (t) {
+      let m = n[0].id, f2 = u2.get(m), E3 = e4.get(m);
+      if (f2 && E3) {
+        let { nextWidth: h2, nextHeight: g } = Qh(f2, E3, t, a, l, { shouldMaintainAspectRatio: s, shouldResizeFromCenter: r });
+        Kh(h2, g, f2, E3, e4, i, t, { shouldMaintainAspectRatio: s, shouldResizeFromCenter: r });
+      }
+    }
+    return ne2(p2) && Xe2(p2, i), true;
+  } else if (n.length > 1) {
+    if (t === "rotation") return Zh(e4, n, i, a, l, o, c2, d), true;
+    if (t) {
+      let { nextWidth: p2, nextHeight: m, flipByX: f2, flipByY: E3, originalBoundingBox: h2 } = Jh(n, e4, u2, t, a, l, { shouldMaintainAspectRatio: s, shouldResizeFromCenter: r });
+      return eE(n, u2, t, i, e4, { shouldResizeFromCenter: r, shouldMaintainAspectRatio: s, flipByX: f2, flipByY: E3, nextWidth: p2, nextHeight: m, originalBoundingBox: h2 }), true;
+    }
+  }
+  return false;
+};
+var Vh = (e4, t, n, i, o) => {
+  let [r, s, a, l] = H(e4, t.getNonDeletedElementsMap()), c2 = (r + a) / 2, d = (s + l) / 2, u2;
+  V2(e4) ? u2 = 0 : (u2 = 5 * Math.PI / 2 + Math.atan2(i - d, n - c2), o && (u2 = u2 + Xt2 / 2, u2 = u2 - u2 % Xt2), u2 = C(u2));
+  let p2 = It3(e4);
+  if (t.mutateElement(e4, { angle: u2 }), p2) {
+    let m = t.getElement(p2);
+    m && !_2(e4) && t.mutateElement(m, { angle: u2 });
+  }
+};
+var jc = (e4, t, n, i) => U2(e4) || Se2(e4) ? { points: Hr(0, t, Hr(1, n, e4.points, i), i) } : {};
+var us2 = (e4, t, n) => {
+  let i = e4.width;
+  if (fe2(e4)) {
+    let s = Ce(e4, t);
+    s && (i = Je2(s, e4));
+  }
+  let r = e4.fontSize * (n / i);
+  return r < tn ? null : { size: r };
+};
+var $h = (e4, t, n, i, o, r, s) => {
+  let a = n.getNonDeletedElementsMap(), l = t.width * (s / t.height), c2 = us2(t, a, l);
+  if (c2 !== null) {
+    if (i.includes("n") || i.includes("s")) {
+      let d = p(e4.x, e4.y), u2 = cs(d, e4.width, e4.height, l, s, e4.angle, i, false, o);
+      n.mutateElement(t, { fontSize: c2.size, width: l, height: s, x: u2.x, y: u2.y });
+      return;
+    }
+    if (i === "e" || i === "w") {
+      let d = Ni(co({ fontSize: t.fontSize, fontFamily: t.fontFamily }), t.lineHeight), u2 = Math.max(d, r), p2 = Pt3(t.originalText, co(t), Math.abs(u2)), m = Qe2(p2, co(t), t.lineHeight), f2 = m.height, E3 = p(e4.x, e4.y), h2 = cs(E3, e4.width, e4.height, u2, f2, t.angle, i, false, o), g = { width: Math.abs(u2), height: Math.abs(m.height), x: h2.x, y: h2.y, text: p2, autoResize: false };
+      n.mutateElement(t, g);
+    }
+  }
+};
+var Zh = (e4, t, n, i, o, r, s, a) => {
+  let l = n.getNonDeletedElementsMap(), c2 = 5 * Math.PI / 2 + Math.atan2(o - a, i - s);
+  r && (c2 += Xt2 / 2, c2 -= c2 % Xt2);
+  for (let d of t) if (!V2(d)) {
+    let [u2, p2, m, f2] = H(d, l), E3 = (u2 + m) / 2, h2 = (p2 + f2) / 2, g = e4.get(d.id)?.angle ?? d.angle, [x2, y3] = w(p(E3, h2), p(s, a), c2 + g - d.angle), b = G(d) ? { points: qa(d, l) } : { x: d.x + (x2 - E3), y: d.y + (y3 - h2), angle: C(c2 + g) };
+    n.mutateElement(d, b), Xe2(d, n, { simultaneouslyUpdated: t });
+    let w3 = Z2(d, l);
+    w3 && !_2(d) && n.mutateElement(w3, { x: w3.x + (x2 - E3), y: w3.y + (y3 - h2), angle: C(c2 + g) });
+  }
+  n.triggerUpdate();
+};
+var DI = (e4, t, n, i, o) => {
+  let [r, s, a, l] = t.length === 1 ? H(t[0], n) : tt2(t), c2 = (r + a) / 2, d = (s + l) / 2, u2 = t.length === 1 ? t[0].angle : 0;
+  switch ([i, o] = w(p(i, o), p(c2, d), -u2), e4) {
+    case "n":
+      return w(p(i - (r + a) / 2, o - s), p(0, 0), u2);
+    case "s":
+      return w(p(i - (r + a) / 2, o - l), p(0, 0), u2);
+    case "w":
+      return w(p(i - r, o - (s + l) / 2), p(0, 0), u2);
+    case "e":
+      return w(p(i - a, o - (s + l) / 2), p(0, 0), u2);
+    case "nw":
+      return w(p(i - r, o - s), p(0, 0), u2);
+    case "ne":
+      return w(p(i - a, o - s), p(0, 0), u2);
+    case "sw":
+      return w(p(i - r, o - l), p(0, 0), u2);
+    case "se":
+      return w(p(i - a, o - l), p(0, 0), u2);
+    default:
+      return [0, 0];
+  }
+};
+var qh = (e4, t, n) => {
+  if (n) return "center";
+  if (t) switch (e4) {
+    case "n":
+      return "south-side";
+    case "e":
+      return "west-side";
+    case "s":
+      return "north-side";
+    case "w":
+      return "east-side";
+    case "ne":
+      return "bottom-left";
+    case "nw":
+      return "bottom-right";
+    case "se":
+      return "top-left";
+    case "sw":
+      return "top-right";
+  }
+  return ["e", "se", "s"].includes(e4) ? "top-left" : ["n", "nw", "w"].includes(e4) ? "bottom-right" : e4 === "ne" ? "bottom-left" : "top-right";
+};
+var cs = (e4, t, n, i, o, r, s, a, l) => {
+  let c2 = qh(s, a, l), [d, u2] = e4;
+  switch (c2) {
+    case "top-left":
+      return { x: d + (t - i) / 2 + (i - t) / 2 * Math.cos(r) + (n - o) / 2 * Math.sin(r), y: u2 + (n - o) / 2 + (i - t) / 2 * Math.sin(r) + (o - n) / 2 * Math.cos(r) };
+    case "top-right":
+      return { x: d + (t - i) / 2 * (Math.cos(r) + 1) + (n - o) / 2 * Math.sin(r), y: u2 + (n - o) / 2 + (t - i) / 2 * Math.sin(r) + (o - n) / 2 * Math.cos(r) };
+    case "bottom-left":
+      return { x: d + (t - i) / 2 * (1 - Math.cos(r)) + (o - n) / 2 * Math.sin(r), y: u2 + (n - o) / 2 * (Math.cos(r) + 1) + (i - t) / 2 * Math.sin(r) };
+    case "bottom-right":
+      return { x: d + (t - i) / 2 * (Math.cos(r) + 1) + (o - n) / 2 * Math.sin(r), y: u2 + (n - o) / 2 * (Math.cos(r) + 1) + (t - i) / 2 * Math.sin(r) };
+    case "center":
+      return { x: d - (i - t) / 2, y: u2 - (o - n) / 2 };
+    case "east-side":
+      return { x: d + (t - i) / 2 * (Math.cos(r) + 1), y: u2 + (t - i) / 2 * Math.sin(r) + (n - o) / 2 };
+    case "west-side":
+      return { x: d + (t - i) / 2 * (1 - Math.cos(r)), y: u2 + (i - t) / 2 * Math.sin(r) + (n - o) / 2 };
+    case "north-side":
+      return { x: d + (t - i) / 2 + (n - o) / 2 * Math.sin(r), y: u2 + (o - n) / 2 * (Math.cos(r) - 1) };
+    case "south-side":
+      return { x: d + (t - i) / 2 + (o - n) / 2 * Math.sin(r), y: u2 + (n - o) / 2 * (Math.cos(r) + 1) };
+  }
+};
+var Kh = (e4, t, n, i, o, r, s, { shouldInformMutation: a = true, shouldMaintainAspectRatio: l = false, shouldResizeFromCenter: c2 = false } = {}) => {
+  if (ne2(n) && ne2(i)) return $h(i, n, r, s, c2, e4, t);
+  let d = {}, u2 = r.getNonDeletedElementsMap(), p2 = Z2(n, u2);
+  if (p2) {
+    let h2 = o.get(p2.id);
+    if (h2 && (d = { fontSize: h2.fontSize }), l) {
+      let g = { ...n, width: e4, height: t }, x2 = us2(p2, u2, Je2(g, p2));
+      if (x2 === null) return;
+      d = { fontSize: x2.size };
+    } else {
+      let g = pa(co(p2), p2.lineHeight), x2 = ma(p2.fontSize, p2.lineHeight);
+      e4 = Math.max(e4, g), t = Math.max(t, x2);
+    }
+  }
+  let m = jc(i, e4, t, true), f2 = p(i.x, i.y);
+  if (U2(i)) {
+    let [h2, g] = he2(i, o);
+    f2 = p(h2, g);
+  }
+  let E3 = cs(f2, i.width, i.height, e4, t, i.angle, s, l, c2);
+  if (U2(i) && m.points) {
+    let h2 = i.x - f2[0], g = i.y - f2[1];
+    E3.x += h2, E3.y += g;
+    let x2 = m.points[0][0], y3 = m.points[0][1];
+    E3.x += x2, E3.y += y3, m.points = m.points.map((b) => p(b[0] - x2, b[1] - y3));
+  }
+  if (e4 < 0 && (E3.x = E3.x + e4), t < 0 && (E3.y = E3.y + t), "scale" in n && "scale" in i && r.mutateElement(n, { scale: [(Math.sign(e4) || i.scale[0]) * i.scale[0], (Math.sign(t) || i.scale[1]) * i.scale[1]] }), _2(n) && p2 && l) {
+    let h2 = e4 / n.width * p2.fontSize;
+    if (h2 < tn) return;
+    d.fontSize = h2;
+  }
+  if (e4 !== 0 && t !== 0 && Number.isFinite(E3.x) && Number.isFinite(E3.y)) {
+    let h2 = { ...E3, width: Math.abs(e4), height: Math.abs(t), ...m };
+    r.mutateElement(n, h2, { informMutation: a, isDragging: false }), p2 && d != null && r.mutateElement(p2, { fontSize: d.fontSize }), dn(n, r, s, l), Xe2(n, r, { newSize: { width: e4, height: t } });
+  }
+};
+var Qh = (e4, t, n, i, o, { shouldMaintainAspectRatio: r = false, shouldResizeFromCenter: s = false } = {}) => {
+  let [a, l, c2, d] = Nt(t, t.width, t.height, true), u2 = p(a, l), p2 = p(c2, d), m = z(u2, p2), f2 = w(p(i, o), m, -t.angle), [E3, h2, g, x2] = Nt(e4, e4.width, e4.height, true), y3 = g - E3, b = x2 - h2, w3 = p2[0] - u2[0], I3 = p2[1] - u2[1], M3 = w3 / y3, v2 = I3 / b;
+  n.includes("e") && (M3 = (f2[0] - u2[0]) / y3), n.includes("s") && (v2 = (f2[1] - u2[1]) / b), n.includes("w") && (M3 = (p2[0] - f2[0]) / y3), n.includes("n") && (v2 = (p2[1] - f2[1]) / b);
+  let T3 = e4.width * M3, F3 = e4.height * v2;
+  if (s && (T3 = 2 * T3 - t.width, F3 = 2 * F3 - t.height), r) {
+    let C3 = Math.abs(T3) / t.width, R2 = Math.abs(F3) / t.height;
+    if (n.length === 1 && (F3 *= C3, T3 *= R2), n.length === 2) {
+      let L3 = Math.max(C3, R2);
+      T3 = t.width * L3 * Math.sign(T3), F3 = t.height * L3 * Math.sign(F3);
+    }
+  }
+  return { nextWidth: T3, nextHeight: F3 };
+};
+var Jh = (e4, t, n, i, o, r, { shouldMaintainAspectRatio: s = false, shouldResizeFromCenter: a = false } = {}) => {
+  let l = e4.map((L3) => t.get(L3.id)), c2 = l.reduce((L3, W) => {
+    if (!U2(W)) return L3;
+    let N2 = It3(W);
+    if (!N2) return L3;
+    let ee2 = t.get(N2) ?? null;
+    return fe2(ee2) ? [...L3, { ...ee2, ...Y3.getBoundTextElementPosition(W, ee2, n) }] : L3;
+  }, []), d = Ct2(l.map((L3) => L3).concat(c2)), { minX: u2, minY: p2, maxX: m, maxY: f2, midX: E3, midY: h2 } = d, g = m - u2, x2 = f2 - p2, y3 = { ne: [u2, f2], se: [u2, p2], sw: [m, p2], nw: [m, f2], e: [u2, p2 + x2 / 2], w: [m, p2 + x2 / 2], n: [u2 + g / 2, f2], s: [u2 + g / 2, p2] }, [b, w3] = a ? [E3, h2] : y3[i], I3 = a ? 2 : 1, M3 = Math.max(Math.abs(o - b) / g || 0, Math.abs(r - w3) / x2 || 0) * I3, v2 = i.includes("e") || i.includes("w") ? Math.abs(o - b) * I3 : g, T3 = i.includes("n") || i.includes("s") ? Math.abs(r - w3) * I3 : x2;
+  s && (v2 = g * M3 * Math.sign(o - b), T3 = x2 * M3 * Math.sign(r - w3));
+  let F3 = { ne: [o < b, r > w3], se: [o < b, r < w3], sw: [o > b, r < w3], nw: [o > b, r > w3], e: [o < b, false], w: [o > b, false], n: [false, r > w3], s: [false, r < w3] }, [C3, R2] = F3[i].map((L3) => L3);
+  return { originalBoundingBox: d, nextWidth: v2, nextHeight: T3, flipByX: C3, flipByY: R2 };
+};
+var eE = (e4, t, n, i, o, { shouldMaintainAspectRatio: r = false, shouldResizeFromCenter: s = false, flipByX: a = false, flipByY: l = false, nextHeight: c2, nextWidth: d, originalBoundingBox: u2 } = {}) => {
+  if (d === void 0 && c2 === void 0 && a === void 0 && l === void 0 || c2 === 0 || d === 0) return;
+  o || (o = t);
+  let p2 = e4.reduce((I3, M3) => {
+    let v2 = o.get(M3.id);
+    return v2 && I3.push({ orig: v2, latest: M3 }), I3;
+  }, []), m;
+  if (u2) m = u2;
+  else {
+    let I3 = p2.reduce((M3, { orig: v2 }) => {
+      if (!U2(v2)) return M3;
+      let T3 = It3(v2);
+      if (!T3) return M3;
+      let F3 = o.get(T3) ?? null;
+      return fe2(F3) ? [...M3, { ...F3, ...Y3.getBoundTextElementPosition(v2, F3, t) }] : M3;
+    }, []);
+    m = Ct2(p2.map(({ orig: M3 }) => M3).concat(I3));
+  }
+  let { minX: f2, minY: E3, maxX: h2, maxY: g, midX: x2, midY: y3 } = m, b = h2 - f2, w3 = g - E3;
+  if (d === void 0 && c2 === void 0 && (d = b, c2 = w3), r && (d === void 0 ? d = c2 * (b / w3) : c2 === void 0 ? c2 = d * (w3 / b) : Math.abs(d / c2 - b / w3) > 1e-3 && (d = c2 * (b / w3))), d && c2) {
+    let I3 = n.includes("e") || n.includes("w") ? Math.abs(d) / b : 1, M3 = n.includes("n") || n.includes("s") ? Math.abs(c2) / w3 : 1, v2;
+    n.length === 1 ? v2 = n.includes("e") || n.includes("w") ? I3 : M3 : v2 = Math.max(Math.abs(d) / b || 0, Math.abs(c2) / w3 || 0);
+    let T3 = { ne: [f2, g], se: [f2, E3], sw: [h2, E3], nw: [h2, g], e: [f2, E3 + w3 / 2], w: [h2, E3 + w3 / 2], n: [f2 + b / 2, g], s: [f2 + b / 2, E3] }, [F3, C3] = s ? [x2, y3] : T3[n], R2 = r || p2.some((S2) => S2.latest.angle !== 0 || ne2(S2.latest) || gl(S2.latest));
+    R2 && (I3 = v2, M3 = v2);
+    let [L3, W] = [a ? -1 : 1, l ? -1 : 1], N2 = [];
+    for (let { orig: S2, latest: K2 } of p2) {
+      if (ne2(S2) && fe2(S2)) continue;
+      let j3 = S2.width * I3, te = S2.height * M3, en2 = C(S2.angle * L3 * W), ot2 = U2(S2) || Se2(S2), gn = S2.x - F3, Go2 = S2.y - C3, pi = a && !ot2 ? j3 : 0, zn2 = l && !ot2 ? te : 0, Oo2 = F3 + L3 * (gn * I3 + pi), mi = C3 + W * (Go2 * M3 + zn2), tn2 = jc(S2, j3 * L3, te * W, false), ge2 = { x: Oo2, y: mi, width: j3, height: te, angle: en2, ...tn2 };
+      if (G(S2) && (S2.startBinding && (ge2.startBinding = { ...S2.startBinding, fixedPoint: [a ? -S2.startBinding.fixedPoint[0] + 1 : S2.startBinding.fixedPoint[0], l ? -S2.startBinding.fixedPoint[1] + 1 : S2.startBinding.fixedPoint[1]] }), S2.endBinding && (ge2.endBinding = { ...S2.endBinding, fixedPoint: [a ? -S2.endBinding.fixedPoint[0] + 1 : S2.endBinding.fixedPoint[0], l ? -S2.endBinding.fixedPoint[1] + 1 : S2.endBinding.fixedPoint[1]] }), S2.fixedSegments && tn2.points && (ge2.fixedSegments = S2.fixedSegments.map((ve) => ({ ...ve, start: tn2.points[ve.index - 1], end: tn2.points[ve.index] })))), xe2(S2) && (ge2.scale = [S2.scale[0] * L3, S2.scale[1] * W]), ne2(S2)) {
+        let ve = us2(S2, t, j3);
+        if (!ve) return;
+        ge2.fontSize = ve.size;
+      }
+      let nn3 = o.get(It3(S2) ?? "");
+      if (nn3) if (R2) {
+        let ve = nn3.fontSize * v2;
+        if (ve < tn) return;
+        ge2.boundTextFontSize = ve;
+      } else ge2.boundTextFontSize = nn3.fontSize;
+      N2.push({ element: K2, update: ge2 });
+    }
+    let ee2 = N2.map(({ element: S2 }) => S2);
+    for (let { element: S2, update: { boundTextFontSize: K2, ...j3 } } of N2) {
+      let { width: te, height: en2, angle: ot2 } = j3;
+      i.mutateElement(S2, j3), Xe2(S2, i, { simultaneouslyUpdated: ee2, newSize: { width: te, height: en2 } });
+      let gn = Z2(S2, t);
+      gn && K2 && (i.mutateElement(gn, { fontSize: K2, angle: U2(S2) ? void 0 : ot2 }), dn(S2, i, n, true));
+    }
+    i.triggerUpdate();
+  }
+};
 P();
 P();
+var $c = { mouse: 8, pen: 16, touch: 28 };
+var oE = 16;
+var qc = { e: true, s: true, n: true, w: true };
+var Zc = { e: true, s: true, n: true, w: true, nw: true, se: true };
+var ps2 = { e: true, s: true, n: true, w: true };
+var Ot3 = (e4, t, n, i, o, r, s) => {
+  let [a, l] = w(p(e4 + n / 2, t + i / 2), p(o, r), s);
+  return [a - n / 2, l - i / 2, n, i];
+};
+var Co2 = (e4) => !(e4.viewport.isMobile || e4.isTouchScreen && (Mt || Ut2));
+var fs = (e4) => Co2(e4) ? qc : {};
+var hs2 = ([e4, t, n, i, o, r], s, a, l, c2 = {}, d = 4, u2 = De) => {
+  let p2 = $c[l], m = p2 / a.value, f2 = p2 / a.value, E3 = p2 / a.value, h2 = p2 / a.value, g = n - e4, x2 = i - t, y3 = d / a.value, b = (p2 - u2 * 2) / (2 * a.value), w3 = { nw: c2.nw ? void 0 : Ot3(e4 - y3 - E3 + b, t - y3 - h2 + b, m, f2, o, r, s), ne: c2.ne ? void 0 : Ot3(n + y3 - b, t - y3 - h2 + b, m, f2, o, r, s), sw: c2.sw ? void 0 : Ot3(e4 - y3 - E3 + b, i + y3 - b, m, f2, o, r, s), se: c2.se ? void 0 : Ot3(n + y3 - b, i + y3 - b, m, f2, o, r, s), rotation: c2.rotation ? void 0 : Ot3(e4 + g / 2 - m / 2, t - y3 - h2 + b - oE / a.value, m, f2, o, r, s) }, I3 = 5 * $c.mouse / a.value;
+  return Math.abs(g) > I3 && (c2.n || (w3.n = Ot3(e4 + g / 2 - m / 2, t - y3 - h2 + b, m, f2, o, r, s)), c2.s || (w3.s = Ot3(e4 + g / 2 - m / 2, i + y3 - b, m, f2, o, r, s))), Math.abs(x2) > I3 && (c2.w || (w3.w = Ot3(e4 - y3 - E3 + b, t + x2 / 2 - f2 / 2, m, f2, o, r, s)), c2.e || (w3.e = Ot3(n + y3 - b, t + x2 / 2 - f2 / 2, m, f2, o, r, s))), w3;
+};
+var Kc = (e4, t, n, i = "mouse", o = qc) => {
+  if (e4.locked || G(e4)) return {};
+  if (e4.type === "freedraw" || U2(e4)) {
+    if (e4.points.length === 2) {
+      let [, s] = e4.points;
+      s[0] === 0 || s[1] === 0 ? o = ps2 : s[0] > 0 && s[1] < 0 ? o = Zc : s[0] > 0 && s[1] > 0 ? o = ps2 : s[0] < 0 && s[1] > 0 ? o = Zc : s[0] < 0 && s[1] < 0 && (o = ps2);
+    }
+  } else V2(e4) && (o = { ...o, rotation: true });
+  let r = U2(e4) ? De + 8 : xe2(e4) ? 0 : De;
+  return hs2(H(e4, n, true), e4.angle, t, i, o, r, xe2(e4) ? 0 : void 0);
+};
+var xs = (e4, t, n) => t >= e4[0] && t <= e4[0] + e4[2] && n >= e4[1] && n <= e4[1] + e4[3];
+var rE = (e4, t, n, i, o, r, s, a) => {
+  if (!n.selectedElementIds[e4.id]) return false;
+  let { rotation: l, ...c2 } = Kc(e4, r, t, s, fs(a));
+  if (l && xs(l, i, o)) return "rotation";
+  let d = Object.keys(c2).filter((u2) => {
+    let p2 = c2[u2];
+    return p2 ? xs(p2, i, o) : false;
+  });
+  if (d.length > 0) return d[0];
+  if (Co2(a)) {
+    let [u2, p2, m, f2, E3, h2] = H(e4, t);
+    if (!(U2(e4) && e4.points.length <= 2)) {
+      let g = xe2(e4) ? 0 : Ue / r.value, x2 = Ue / r.value, y3 = Jc(p(u2 - g, p2 - g), p(m + g, f2 + g), p(E3, h2), e4.angle);
+      for (let [b, w3] of Object.entries(y3)) if (q(p(i, o), w3, x2)) return b;
+    }
+  }
+  return false;
+};
+var $I = ([e4, t, n, i], o, r, s, a, l) => {
+  let c2 = hs2([e4, t, n, i, (e4 + n) / 2, (t + i) / 2], 0, s, a, fs(l)), d = Object.keys(c2).find((u2) => {
+    let p2 = c2[u2];
+    return p2 && xs(p2, o, r);
+  });
+  if (d) return d;
+  if (Co2(l)) {
+    let u2 = (e4 + n) / 2, p2 = (t + i) / 2, m = Ue / s.value, f2 = Jc(p(e4 - m, t - m), p(n + m, i + m), p(u2, p2), 0);
+    for (let [E3, h2] of Object.entries(f2)) if (q(p(o, r), h2, m)) return E3;
+  }
+  return false;
+};
+var Es = ["ns", "nesw", "ew", "nwse"];
+var sE = (e4, t) => {
+  let n = Es.indexOf(e4);
+  if (n >= 0) {
+    let i = Math.round(t / (Math.PI / 4));
+    e4 = Es[(n + i) % Es.length];
+  }
+  return e4;
+};
+var ZI = (e4) => {
+  let { element: t, transformHandleType: n } = e4, i = t && Math.sign(t.height) * Math.sign(t.width) === -1, o = null;
+  switch (n) {
+    case "n":
+    case "s":
+      o = "ns";
+      break;
+    case "w":
+    case "e":
+      o = "ew";
+      break;
+    case "nw":
+    case "se":
+      i ? o = "nesw" : o = "nwse";
+      break;
+    case "ne":
+    case "sw":
+      i ? o = "nwse" : o = "nesw";
+      break;
+    case "rotation":
+      return "grab";
+  }
+  return o && t && (o = sE(o, t.angle)), o ? `${o}-resize` : "";
+};
+var Jc = ([e4, t], [n, i], o, r) => {
+  let s = w(p(e4, t), o, r), a = w(p(n, t), o, r), l = w(p(e4, i), o, r), c2 = w(p(n, i), o, r);
+  return { n: [s, a], e: [a, c2], s: [c2, l], w: [l, s] };
+};
 P();
 P();
 var uE = (e4) => e4.filter((t) => !t.isDeleted);
@@ -4555,11 +4941,75 @@ function buildLayers(elements, elementsMap, scale, opts) {
   return layers.map((l) => ({ bounds: l.bounds, draw: l.batches.flatMap((b) => batchDrawList(b.items)) }));
 }
 
+// src/transform.js
+var DEVICE = { viewport: { isMobile: false }, isTouchScreen: false };
+var inside = (h2, x2, y3) => x2 >= h2[0] && x2 <= h2[0] + h2[2] && y3 >= h2[1] && y3 <= h2[1] + h2[3];
+function transformTargets(ids, map) {
+  const out = [];
+  for (const id of ids) {
+    const el = map.get(id);
+    if (el && !el.locked && !(el.type === "text" && el.containerId)) out.push(el);
+  }
+  return out;
+}
+function handleRects(targets, map, vz) {
+  if (!targets.length) return {};
+  const zoom = { value: vz };
+  if (targets.length === 1) return Kc(targets[0], zoom, map, "mouse", {});
+  const [x1, y1, x2, y22] = tt2(targets);
+  return hs2([x1, y1, x2, y22, (x1 + x2) / 2, (y1 + y22) / 2], 0, zoom, "mouse", {});
+}
+function handleAt(targets, map, p2, vz) {
+  if (!targets.length) return null;
+  const rects = handleRects(targets, map, vz);
+  if (rects.rotation && inside(rects.rotation, p2.x, p2.y)) return "rotation";
+  for (const [type, r] of Object.entries(rects)) if (r && type !== "rotation" && inside(r, p2.x, p2.y)) return type;
+  const zoom = { value: vz };
+  const hit = targets.length === 1 ? rE(targets[0], map, { selectedElementIds: { [targets[0].id]: true } }, p2.x, p2.y, zoom, "mouse", DEVICE) : $I(tt2(targets), p2.x, p2.y, zoom, "mouse", DEVICE);
+  return hit || null;
+}
+function liveIds(targets, map) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const el of targets) {
+    ids.add(el.id);
+    const text = Z2(el, map);
+    if (text) ids.add(text.id);
+    for (const b of el.boundElements ?? []) if (b.type === "arrow") ids.add(b.id);
+  }
+  return ids;
+}
+function beginTransform(handle, targets, map, p2) {
+  const originals = /* @__PURE__ */ new Map();
+  for (const el of targets) {
+    originals.set(el.id, $r(el));
+    const text = Z2(el, map);
+    if (text) originals.set(text.id, $r(text));
+  }
+  const [x1, y1, x2, y22] = tt2(targets);
+  return {
+    mode: "transform",
+    handle,
+    originals,
+    center: { x: (x1 + x2) / 2, y: (y1 + y22) / 2 },
+    // Where inside the handle the pointer grabbed, so the edge does not jump to the pointer.
+    offset: DI(handle, targets, map, p2.x, p2.y),
+    started: false
+  };
+}
+function applyTransform(ptr, scene, targets, p2, { shift = false, alt = false } = {}) {
+  return vI(ptr.originals, ptr.handle, targets, scene, shift, alt, shift, p2.x - ptr.offset[0], p2.y - ptr.offset[1], ptr.center.x, ptr.center.y);
+}
+function cursorFor(handle, element) {
+  if (!handle) return null;
+  const css = ZI({ element, transformHandleType: handle });
+  return css === "grab" ? "grab" : css.replace(/-resize$/, "") || null;
+}
+
 // src/picker.js
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { home, pickFolder, writeTextFile } from "herdr";
-import * as fs from "fs/promises";
+import * as fs2 from "fs/promises";
 
 // src/document.js
 var SOURCE = "herdr-excalidraw";
@@ -4681,7 +5131,7 @@ var Picker = class {
   }
   async refresh() {
     try {
-      const entries = await fs.readdir(this.folder, { withFileTypes: true });
+      const entries = await fs2.readdir(this.folder, { withFileTypes: true });
       this.files = entries.filter((e4) => !e4.isDirectory() && e4.name.toLowerCase().endsWith(EXT) && !e4.name.startsWith(".")).map((e4) => e4.name).sort((a, b) => a.localeCompare(b)).slice(0, MAX_FILES);
       this.error = null;
     } catch (e4) {
@@ -4710,7 +5160,7 @@ var Picker = class {
   async newDrawing() {
     for (let n = 1; n < 1e3; n++) {
       const path = this.path(n === 1 ? `drawing${EXT}` : `drawing-${n}${EXT}`);
-      if (await fs.exists(path)) continue;
+      if (await fs2.exists(path)) continue;
       await writeTextFile(path, serializeDocument(emptyDocument()), null);
       return path;
     }
@@ -4835,6 +5285,26 @@ var rectPath = (x1, y1, x2, y22, width, dash) => {
   if (dash) b = b.dash_array(dash);
   return b.move_to(x1, y1).line_to(x2, y1).line_to(x2, y22).line_to(x1, y22).close().build();
 };
+var rotate = ([x2, y3], [cx, cy], angle) => {
+  const c2 = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [cx + (x2 - cx) * c2 - (y3 - cy) * s, cy + (x2 - cx) * s + (y3 - cy) * c2];
+};
+var polyPath = (points, s, width, dash) => {
+  let b = width ? PathBuilder2.stroke(width) : PathBuilder2.fill();
+  if (dash) b = b.dash_array(dash);
+  points.forEach(([x2, y3], i) => {
+    b = i ? b.line_to(x2 * s, y3 * s) : b.move_to(x2 * s, y3 * s);
+  });
+  return b.close().build();
+};
+var KAPPA = 0.5523;
+var circlePath = (cx, cy, r, width) => {
+  const k2 = r * KAPPA;
+  const b = width ? PathBuilder2.stroke(width) : PathBuilder2.fill();
+  return b.move_to(cx + r, cy).cubic_bezier_to(cx, cy + r, cx + r, cy + k2, cx + k2, cy + r).cubic_bezier_to(cx - r, cy, cx - k2, cy + r, cx - r, cy + k2).cubic_bezier_to(cx, cy - r, cx - r, cy - k2, cx - k2, cy - r).cubic_bezier_to(cx + r, cy, cx + k2, cy - r, cx + r, cy - k2).close().build();
+};
+var RESIZE_CURSOR = { ns: "cursor_ns_resize", ew: "cursor_ew_resize", nesw: "cursor_nesw_resize", nwse: "cursor_nwse_resize" };
 var Excalidraw = class extends View {
   init(_props, cx) {
     this.focus = cx.focus_handle();
@@ -4846,6 +5316,7 @@ var Excalidraw = class extends View {
     this.style = { strokeColor: STROKES[0], backgroundColor: "transparent", fillStyle: "hachure", strokeWidth: 2, strokeStyle: "solid", roughness: 1, fontSize: 20 };
     this.selected = /* @__PURE__ */ new Set();
     this.pointer = null;
+    this.hoverHandle = null;
     this.editing = null;
     this.spaceDown = false;
     this.history = new History();
@@ -5090,14 +5561,14 @@ var Excalidraw = class extends View {
     const entries = Object.entries(this.doc.files ?? {}).filter(([id]) => !this.imageFiles.has(id));
     if (!entries.length) return;
     const dir = `${appHome()}/data/herdr-excalidraw`;
-    await fs2.mkdir(dir, { recursive: true });
+    await fs3.mkdir(dir, { recursive: true });
     for (const [id, f2] of entries) {
       const m = /^data:image\/([a-z0-9+.-]+);base64,(.*)$/is.exec(f2?.dataURL ?? "");
       if (!m) continue;
       const ext = { jpeg: "jpg", "svg+xml": "svg" }[m[1].toLowerCase()] ?? m[1].toLowerCase();
       const name = `${id.replace(/[^A-Za-z0-9_-]/g, "_")}.${ext}`;
       try {
-        await fs2.writeFile(`${dir}/${name}`, Buffer.from(m[2], "base64"));
+        await fs3.writeFile(`${dir}/${name}`, Buffer.from(m[2], "base64"));
         this.imageFiles.set(id, `data/herdr-excalidraw/${name}`);
       } catch (e4) {
         console.log(`excalidraw: image ${id}: ${e4?.message ?? e4}`);
@@ -5184,11 +5655,20 @@ var Excalidraw = class extends View {
     const pad = 6 / this.vz;
     const outline = (b, color, dash) => ({ kind: "path", color, path: rectPath((b[0] - pad) * s, (b[1] - pad) * s, (b[2] + pad) * s, (b[3] + pad) * s, 1.5, dash) });
     const selected = [...this.selected].map((id) => map.get(id)).filter(Boolean);
-    if (!this.editing) {
-      for (const el of selected) draw.push(outline(he2(el, map), SELECTION, null));
-      if (selected.length > 1) draw.push(outline(tt2(selected), SELECTION, [4, 4]));
-    }
     const p2 = this.pointer;
+    if (!this.editing) {
+      for (const el of selected) {
+        if (!el.angle) {
+          draw.push(outline(he2(el, map), SELECTION, null));
+          continue;
+        }
+        const [x1, y1, x2, y22, cx, cy] = H(el, map);
+        const corners = [[x1 - pad, y1 - pad], [x2 + pad, y1 - pad], [x2 + pad, y22 + pad], [x1 - pad, y22 + pad]].map((q3) => rotate(q3, [cx, cy], el.angle));
+        draw.push({ kind: "path", color: SELECTION, path: polyPath(corners, s, 1.5, null) });
+      }
+      if (selected.length > 1) draw.push(outline(tt2(selected), SELECTION, [4, 4]));
+      if (!p2 || p2.mode === "transform") draw.push(...this.handleDraw(s));
+    }
     if (p2?.mode === "marquee") {
       const [x1, x2] = [Math.min(p2.start.x, p2.cur.x), Math.max(p2.start.x, p2.cur.x)];
       const [y1, y22] = [Math.min(p2.start.y, p2.cur.y), Math.max(p2.start.y, p2.cur.y)];
@@ -5202,6 +5682,26 @@ var Excalidraw = class extends View {
       }
     }
     return div2().absolute().top(0).left(0).size_full().children(this.drawList(draw, this.vz));
+  }
+  /** The transform handles of the selection: squares (turned with a single element), a round rotation handle. */
+  handleDraw(s) {
+    const targets = transformTargets(this.selected, this.map());
+    const rects = handleRects(targets, this.map(), this.vz);
+    const angle = targets.length === 1 ? targets[0].angle || 0 : 0;
+    const fills = [];
+    const edges = [];
+    for (const [type, [x2, y3, w3, h2]] of Object.entries(rects)) {
+      const c2 = [x2 + w3 / 2, y3 + h2 / 2];
+      if (type === "rotation") {
+        fills.push(circlePath(c2[0] * s, c2[1] * s, w3 / 2 * s, 0));
+        edges.push(circlePath(c2[0] * s, c2[1] * s, w3 / 2 * s, 1.5));
+      } else {
+        const corners = [[x2, y3], [x2 + w3, y3], [x2 + w3, y3 + h2], [x2, y3 + h2]].map((q3) => rotate(q3, c2, angle));
+        fills.push(polyPath(corners, s, 0, null));
+        edges.push(polyPath(corners, s, 1.5, null));
+      }
+    }
+    return [...fills.map((path) => ({ kind: "path", color: "#ffffff", path })), ...edges.map((path) => ({ kind: "path", color: SELECTION, path }))];
   }
   /** Static layers whose bounds meet the view. */
   visibleLayerViews() {
@@ -5228,7 +5728,8 @@ var Excalidraw = class extends View {
       return root.child(div2().p(16).gap(8).text_size(13).text_color(t.foreground ?? "#1e1e1e").children(message.map((m) => div2().child(m))));
     }
     const bg = toColor(this.doc.appState.viewBackgroundColor) ?? "#ffffff";
-    const cursor = (el) => this.tool === "hand" || this.spaceDown ? el.cursor_grab() : this.tool === "text" ? el.cursor_text() : this.tool === "selection" ? el.cursor_default() : el.cursor_crosshair();
+    const handle = this.handleCursor();
+    const cursor = (el) => handle ? el[handle]() : this.tool === "hand" || this.spaceDown ? el.cursor_grab() : this.tool === "text" ? el.cursor_text() : this.tool === "selection" ? el.cursor_default() : el.cursor_crosshair();
     const canvas = cursor(div2().id("canvas").absolute().top(0).left(0).size_full().bg(bg).overflow_hidden()).on_mouse_down("left", (e4, cx) => this.onDown(e4, cx)).on_mouse_down("middle", (e4, cx) => this.onPanStart(e4, cx)).on_mouse_move((e4, cx) => this.onMove(e4, cx)).on_mouse_up("left", (e4, cx) => this.onUp(cx)).on_mouse_up("middle", (e4, cx) => this.onUp(cx)).on_scroll_wheel((e4, cx) => this.onWheel(e4, cx)).child(div2().absolute().left(this.scrollX * this.vz).top(this.scrollY * this.vz).size_full().children([...this.visibleLayerViews(), this.liveView, ...this.textEditor()])).child(this.emptyHint());
     return root.track_focus(this.focus).on_key_down((e4, cx) => this.onKey(e4, cx)).on_key_up((e4, cx) => {
       if (e4.key === "space") {
@@ -5236,6 +5737,15 @@ var Excalidraw = class extends View {
         cx.notify();
       }
     }).children([canvas, this.toolbar(UI), this.stylePanel(UI), this.statusBar(UI)]);
+  }
+  /** The cursor method for the transform handle in use or under the pointer, else null. */
+  handleCursor() {
+    const dragging = this.pointer?.mode === "transform";
+    const handle = dragging ? this.pointer.handle : this.pointer ? null : this.hoverHandle;
+    if (!handle || this.editing || this.tool !== "selection" || this.spaceDown) return null;
+    const targets = transformTargets(this.selected, this.map());
+    const name = cursorFor(handle, targets.length === 1 ? targets[0] : void 0);
+    return name === "grab" ? dragging ? "cursor_grabbing" : "cursor_grab" : RESIZE_CURSOR[name] ?? null;
   }
   /** A first step for an empty drawing; gone as soon as there is anything on the canvas. */
   emptyHint() {
@@ -5410,14 +5920,14 @@ var Excalidraw = class extends View {
     let bestArea = Infinity;
     for (const el of this.elements()) {
       if (el.locked || !CONTAINERS.includes(el.type)) continue;
-      let inside = false;
+      let inside2 = false;
       try {
-        inside = Sa([p2.x, p2.y], el, map);
+        inside2 = Sa([p2.x, p2.y], el, map);
       } catch {
-        inside = false;
+        inside2 = false;
       }
       const area = Math.abs(el.width * el.height);
-      if (inside && area < bestArea) {
+      if (inside2 && area < bestArea) {
         best = el;
         bestArea = area;
       }
@@ -5473,6 +5983,16 @@ var Excalidraw = class extends View {
     cx.notify(this.liveView);
   }
   selectDown(e4, p2, cx) {
+    if (e4.click_count < 2 && this.selected.size) {
+      const map = this.map();
+      const targets = transformTargets(this.selected, map);
+      const handle = handleAt(targets, map, p2, this.vz);
+      if (handle) {
+        this.pointer = { ...beginTransform(handle, targets, map, p2), start: p2 };
+        cx.notify();
+        return;
+      }
+    }
     let hit = this.hit(p2);
     if (e4.click_count >= 2) {
       if (hit?.type === "text") return this.startText(p2, hit, cx);
@@ -5503,8 +6023,9 @@ var Excalidraw = class extends View {
   }
   onMove(e4, cx) {
     const ptr = this.pointer;
-    if (!ptr || !e4.local_position) return;
+    if (!e4.local_position) return;
     const p2 = this.toScene(e4.local_position);
+    if (!ptr) return this.hover(p2, cx);
     if (ptr.mode === "pan") {
       const s = this.scale();
       this.scrollX = ptr.scroll[0] + (e4.local_position.x - ptr.start.x) / s;
@@ -5523,7 +6044,30 @@ var Excalidraw = class extends View {
       return;
     }
     if (ptr.mode === "move") return this.moveSelection(p2, cx);
+    if (ptr.mode === "transform") return this.transformSelection(p2, e4.modifiers ?? {}, cx);
     if (ptr.mode === "create") return this.resizeNew(p2, e4.modifiers?.shift, cx);
+  }
+  /** Pointer over the canvas with no button down: track the handle under it, for the cursor. */
+  hover(p2, cx) {
+    const map = this.map();
+    const handle = this.tool === "selection" && !this.spaceDown && !this.editing && this.selected.size ? handleAt(transformTargets(this.selected, map), map, p2, this.vz) : null;
+    if (handle === this.hoverHandle) return;
+    this.hoverHandle = handle;
+    cx.notify();
+  }
+  transformSelection(p2, mods, cx) {
+    const ptr = this.pointer;
+    if (!ptr.started && p2.x === ptr.start.x && p2.y === ptr.start.y) return;
+    const map = this.map();
+    const targets = transformTargets(this.selected, map);
+    if (!ptr.started) {
+      ptr.started = true;
+      this.history.record(this.scene.getElementsIncludingDeleted());
+      this.active = liveIds(targets, map);
+      this.rebuild(cx);
+    }
+    applyTransform(ptr, this.scene, targets, p2, { shift: !!mods.shift, alt: !!mods.alt });
+    cx.notify(this.liveView);
   }
   eraseAt(p2) {
     const hit = this.hit(p2);
@@ -5566,9 +6110,9 @@ var Excalidraw = class extends View {
     let dy = p2.y - o.y;
     if (el.type === "freedraw") {
       const points = [...el.points, [dx, dy]];
-      const xs = points.map((q3) => q3[0]);
+      const xs2 = points.map((q3) => q3[0]);
       const ys2 = points.map((q3) => q3[1]);
-      this.scene.mutateElement(el, { points, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys2) - Math.min(...ys2) }, { informMutation: false, isDragging: true });
+      this.scene.mutateElement(el, { points, width: Math.max(...xs2) - Math.min(...xs2), height: Math.max(...ys2) - Math.min(...ys2) }, { informMutation: false, isDragging: true });
     } else if (el.type === "arrow" || el.type === "line") {
       this.scene.mutateElement(el, { points: [[0, 0], [dx, dy]], width: Math.abs(dx), height: Math.abs(dy) }, { informMutation: false, isDragging: true });
     } else {
@@ -5616,6 +6160,14 @@ var Excalidraw = class extends View {
         this.rebuild(cx);
         this.markDirty();
       }
+      return;
+    }
+    if (ptr.mode === "transform") {
+      if (ptr.started) {
+        this.active = /* @__PURE__ */ new Set();
+        this.rebuild(cx);
+        this.markDirty();
+      } else cx.notify();
       return;
     }
     if (ptr.mode === "create") this.finishNew(ptr, cx);

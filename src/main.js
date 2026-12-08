@@ -16,6 +16,7 @@ import {
   hitElementBoundingBox,
   isPointInElement,
   getElementBounds,
+  getElementAbsoluteCoords,
   getCommonBounds,
   getBoundTextElement,
   redrawTextBoundingBox,
@@ -28,6 +29,7 @@ import {
 } from "@excalidraw/element";
 import { ROUNDNESS, FONT_FAMILY, getLineHeight } from "@excalidraw/common";
 import { buildLayers, toColor, fontName } from "./geometry.js";
+import { transformTargets, handleRects, handleAt, liveIds, beginTransform, applyTransform, cursorFor } from "./transform.js";
 import { Picker } from "./picker.js";
 import { History, emptyDocument, parseDocument, serializeDocument } from "./document.js";
 
@@ -97,6 +99,36 @@ const rectPath = (x1, y1, x2, y2, width, dash) => {
   return b.move_to(x1, y1).line_to(x2, y1).line_to(x2, y2).line_to(x1, y2).close().build();
 };
 
+/** Rotates [x, y] about (cx, cy) by `angle` radians. */
+const rotate = ([x, y], [cx, cy], angle) => {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+};
+
+/** A closed polygon of scene points, built at scale `s`. */
+const polyPath = (points, s, width, dash) => {
+  let b = width ? PathBuilder.stroke(width) : PathBuilder.fill();
+  if (dash) b = b.dash_array(dash);
+  points.forEach(([x, y], i) => { b = i ? b.line_to(x * s, y * s) : b.move_to(x * s, y * s); });
+  return b.close().build();
+};
+
+// Four cubic curves make a circle to within a hair.
+const KAPPA = 0.5523;
+const circlePath = (cx, cy, r, width) => {
+  const k = r * KAPPA;
+  const b = width ? PathBuilder.stroke(width) : PathBuilder.fill();
+  return b.move_to(cx + r, cy)
+    .cubic_bezier_to(cx, cy + r, cx + r, cy + k, cx + k, cy + r)
+    .cubic_bezier_to(cx - r, cy, cx - k, cy + r, cx - r, cy + k)
+    .cubic_bezier_to(cx, cy - r, cx - r, cy - k, cx - k, cy - r)
+    .cubic_bezier_to(cx + r, cy, cx + k, cy - r, cx + r, cy - k)
+    .close().build();
+};
+
+const RESIZE_CURSOR = { ns: "cursor_ns_resize", ew: "cursor_ew_resize", nesw: "cursor_nesw_resize", nwse: "cursor_nwse_resize" };
+
 export default class Excalidraw extends View {
   init(_props, cx) {
     this.focus = cx.focus_handle();
@@ -108,6 +140,7 @@ export default class Excalidraw extends View {
     this.style = { strokeColor: STROKES[0], backgroundColor: "transparent", fillStyle: "hachure", strokeWidth: 2, strokeStyle: "solid", roughness: 1, fontSize: 20 };
     this.selected = new Set();
     this.pointer = null;
+    this.hoverHandle = null; // the transform handle under the pointer while nothing is being dragged
     this.editing = null;
     this.spaceDown = false;
     this.history = new History();
@@ -450,11 +483,18 @@ export default class Excalidraw extends View {
     const pad = 6 / this.vz;
     const outline = (b, color, dash) => ({ kind: "path", color, path: rectPath((b[0] - pad) * s, (b[1] - pad) * s, (b[2] + pad) * s, (b[3] + pad) * s, 1.5, dash) });
     const selected = [...this.selected].map((id) => map.get(id)).filter(Boolean);
-    if (!this.editing) {
-      for (const el of selected) draw.push(outline(getElementBounds(el, map), SELECTION, null));
-      if (selected.length > 1) draw.push(outline(getCommonBounds(selected), SELECTION, [4, 4]));
-    }
     const p = this.pointer;
+    if (!this.editing) {
+      for (const el of selected) {
+        if (!el.angle) { draw.push(outline(getElementBounds(el, map), SELECTION, null)); continue; }
+        // A turned element's box turns with it; the handles sit on that box.
+        const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(el, map);
+        const corners = [[x1 - pad, y1 - pad], [x2 + pad, y1 - pad], [x2 + pad, y2 + pad], [x1 - pad, y2 + pad]].map((q) => rotate(q, [cx, cy], el.angle));
+        draw.push({ kind: "path", color: SELECTION, path: polyPath(corners, s, 1.5, null) });
+      }
+      if (selected.length > 1) draw.push(outline(getCommonBounds(selected), SELECTION, [4, 4]));
+      if (!p || p.mode === "transform") draw.push(...this.handleDraw(s));
+    }
     if (p?.mode === "marquee") {
       const [x1, x2] = [Math.min(p.start.x, p.cur.x), Math.max(p.start.x, p.cur.x)];
       const [y1, y2] = [Math.min(p.start.y, p.cur.y), Math.max(p.start.y, p.cur.y)];
@@ -465,6 +505,27 @@ export default class Excalidraw extends View {
       for (const id of p.ids) { const el = map.get(id); if (el) draw.push(outline(getElementBounds(el, map), "#e03131", [4, 3])); }
     }
     return div().absolute().top(0).left(0).size_full().children(this.drawList(draw, this.vz));
+  }
+
+  /** The transform handles of the selection: squares (turned with a single element), a round rotation handle. */
+  handleDraw(s) {
+    const targets = transformTargets(this.selected, this.map());
+    const rects = handleRects(targets, this.map(), this.vz);
+    const angle = targets.length === 1 ? targets[0].angle || 0 : 0;
+    const fills = [];
+    const edges = [];
+    for (const [type, [x, y, w, h]] of Object.entries(rects)) {
+      const c = [x + w / 2, y + h / 2];
+      if (type === "rotation") {
+        fills.push(circlePath(c[0] * s, c[1] * s, (w / 2) * s, 0));
+        edges.push(circlePath(c[0] * s, c[1] * s, (w / 2) * s, 1.5));
+      } else {
+        const corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((q) => rotate(q, c, angle));
+        fills.push(polyPath(corners, s, 0, null));
+        edges.push(polyPath(corners, s, 1.5, null));
+      }
+    }
+    return [...fills.map((path) => ({ kind: "path", color: "#ffffff", path })), ...edges.map((path) => ({ kind: "path", color: SELECTION, path }))];
   }
 
   /** Static layers whose bounds meet the view. */
@@ -496,7 +557,9 @@ export default class Excalidraw extends View {
       return root.child(div().p(16).gap(8).text_size(13).text_color(t.foreground ?? "#1e1e1e").children(message.map((m) => div().child(m))));
     }
     const bg = toColor(this.doc.appState.viewBackgroundColor) ?? "#ffffff";
-    const cursor = (el) => this.tool === "hand" || this.spaceDown ? el.cursor_grab()
+    const handle = this.handleCursor();
+    const cursor = (el) => handle ? el[handle]()
+      : this.tool === "hand" || this.spaceDown ? el.cursor_grab()
       : this.tool === "text" ? el.cursor_text()
       : this.tool === "selection" ? el.cursor_default() : el.cursor_crosshair();
     const canvas = cursor(div().id("canvas").absolute().top(0).left(0).size_full().bg(bg).overflow_hidden())
@@ -513,6 +576,16 @@ export default class Excalidraw extends View {
       .on_key_down((e, cx) => this.onKey(e, cx))
       .on_key_up((e, cx) => { if (e.key === "space") { this.spaceDown = false; cx.notify(); } })
       .children([canvas, this.toolbar(UI), this.stylePanel(UI), this.statusBar(UI)]);
+  }
+
+  /** The cursor method for the transform handle in use or under the pointer, else null. */
+  handleCursor() {
+    const dragging = this.pointer?.mode === "transform";
+    const handle = dragging ? this.pointer.handle : this.pointer ? null : this.hoverHandle;
+    if (!handle || this.editing || this.tool !== "selection" || this.spaceDown) return null;
+    const targets = transformTargets(this.selected, this.map());
+    const name = cursorFor(handle, targets.length === 1 ? targets[0] : undefined);
+    return name === "grab" ? (dragging ? "cursor_grabbing" : "cursor_grab") : RESIZE_CURSOR[name] ?? null;
   }
 
   /** A first step for an empty drawing; gone as soon as there is anything on the canvas. */
@@ -773,6 +846,17 @@ export default class Excalidraw extends View {
   }
 
   selectDown(e, p, cx) {
+    // The selection's handles win over whatever is under them. A double-click still edits text.
+    if (e.click_count < 2 && this.selected.size) {
+      const map = this.map();
+      const targets = transformTargets(this.selected, map);
+      const handle = handleAt(targets, map, p, this.vz);
+      if (handle) {
+        this.pointer = { ...beginTransform(handle, targets, map, p), start: p };
+        cx.notify();
+        return;
+      }
+    }
     let hit = this.hit(p);
     if (e.click_count >= 2) {
       if (hit?.type === "text") return this.startText(p, hit, cx);
@@ -805,8 +889,9 @@ export default class Excalidraw extends View {
 
   onMove(e, cx) {
     const ptr = this.pointer;
-    if (!ptr || !e.local_position) return;
+    if (!e.local_position) return;
     const p = this.toScene(e.local_position);
+    if (!ptr) return this.hover(p, cx);
     if (ptr.mode === "pan") {
       const s = this.scale();
       this.scrollX = ptr.scroll[0] + (e.local_position.x - ptr.start.x) / s;
@@ -817,7 +902,34 @@ export default class Excalidraw extends View {
     if (ptr.mode === "marquee") { ptr.cur = p; cx.notify(this.liveView); return; }
     if (ptr.mode === "erase") { this.eraseAt(p); cx.notify(this.liveView); return; }
     if (ptr.mode === "move") return this.moveSelection(p, cx);
+    if (ptr.mode === "transform") return this.transformSelection(p, e.modifiers ?? {}, cx);
     if (ptr.mode === "create") return this.resizeNew(p, e.modifiers?.shift, cx);
+  }
+
+  /** Pointer over the canvas with no button down: track the handle under it, for the cursor. */
+  hover(p, cx) {
+    const map = this.map();
+    const handle = this.tool === "selection" && !this.spaceDown && !this.editing && this.selected.size
+      ? handleAt(transformTargets(this.selected, map), map, p, this.vz) : null;
+    if (handle === this.hoverHandle) return;
+    this.hoverHandle = handle;
+    cx.notify();
+  }
+
+  transformSelection(p, mods, cx) {
+    const ptr = this.pointer;
+    if (!ptr.started && p.x === ptr.start.x && p.y === ptr.start.y) return;
+    const map = this.map();
+    const targets = transformTargets(this.selected, map);
+    if (!ptr.started) {
+      ptr.started = true;
+      this.history.record(this.scene.getElementsIncludingDeleted());
+      // Labels and attached arrows change too, so they are drawn live with the shapes.
+      this.active = liveIds(targets, map);
+      this.rebuild(cx);
+    }
+    applyTransform(ptr, this.scene, targets, p, { shift: !!mods.shift, alt: !!mods.alt });
+    cx.notify(this.liveView);
   }
 
   eraseAt(p) {
@@ -912,6 +1024,14 @@ export default class Excalidraw extends View {
         this.rebuild(cx);
         this.markDirty();
       }
+      return;
+    }
+    if (ptr.mode === "transform") {
+      if (ptr.started) {
+        this.active = new Set();
+        this.rebuild(cx);
+        this.markDirty();
+      } else cx.notify();
       return;
     }
     if (ptr.mode === "create") this.finishNew(ptr, cx);
