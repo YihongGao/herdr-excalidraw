@@ -25,16 +25,18 @@ git and the Excalidraw web app all see the same drawing.
 Pick one:
 
 - **Ask your agent** (in Herdr):
-  `Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/coyaSONG/herdr-excalidraw`
+  `Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/YihongGao/herdr-excalidraw`
 - **Copy it yourself**: copy `mods/excalidraw` into `~/.config/herdr-app/mods/`, and merge
   [`keys.json`](keys.json) into `~/.config/herdr-app/keys.json` (it binds <kbd>⌘⇧E</kbd>).
-- **Build from source**: `bun install && node build.mjs --install` (then merge `keys.json` as above).
+- **Build from source**: `npm install && node build.mjs --install` (then merge `keys.json` as above).
 
 Then restart Herdr once so it loads the Excalifont handwriting font that comes with the mod.
 
 ## Open a drawing
 
-**Press <kbd>⌘⇧E</kbd>** in any terminal.
+**Press <kbd>⌘⇧E</kbd>** in any terminal. On Windows and Linux, where
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> already splits the pane, open the command palette and
+run **Excalidraw: open a drawing**.
 
 <img src="docs/launcher.png" alt="The launcher: drawings in the terminal's folder" width="560">
 
@@ -163,7 +165,7 @@ in the mod).
 Herdr 안에서 터미널 옆에 Excalidraw 그림을 열고 그리는 mod입니다.
 
 1. **설치**: Herdr의 에이전트에게
-   `Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/coyaSONG/herdr-excalidraw`
+   `Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/YihongGao/herdr-excalidraw`
    라고 하거나, `mods/excalidraw`를 `~/.config/herdr-app/mods/`에 복사하고 `keys.json`을
    합칩니다. 손글씨 글꼴을 쓰려면 Herdr를 한 번 재시작하세요.
 2. **열기**: 터미널에서 <kbd>⌘⇧E</kbd> → 그 터미널 폴더의 `.excalidraw` 목록이 뜹니다.
