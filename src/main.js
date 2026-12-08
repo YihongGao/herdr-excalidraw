@@ -260,6 +260,17 @@ export default class Excalidraw extends View {
       newDrawing: (cx) => cx.spawn(async (cx) => {
         try { this.choose(await this.picker.newDrawing(), cx); } catch (e) { fail("can't create a drawing", e); }
       }),
+      // Copies the skill shipped in this mod to ~/.claude/skills, where Claude Code finds it. Only
+      // on request: it writes outside Herdr's folder.
+      setUpAgents: (cx) => cx.spawn(async () => {
+        try {
+          const skill = await readTextFile(`${appHome()}/mods/excalidraw/skill/SKILL.md`);
+          if (skill == null) throw new Error("mods/excalidraw/skill/SKILL.md is missing");
+          const dest = `${home()}/.claude/skills/excalidraw/SKILL.md`;
+          await writeTextFile(dest, skill, await readTextFile(dest));
+          notify({ title: "Excalidraw: Claude Code skill installed", body: `${dest}. Agents now read and edit drawings with the mod's CLI.`, level: "info" });
+        } catch (e) { fail("can't install the skill", e); }
+      }),
       chooseFolder: (cx) => cx.spawn(async (cx) => {
         if (await this.picker.chooseFolder()) cx.notify();
       }),
@@ -277,6 +288,7 @@ export default class Excalidraw extends View {
     if (item?.kind === "file") actions.open(item.name, cx);
     else if (item?.kind === "new") actions.newDrawing(cx);
     else if (item?.kind === "folder") actions.chooseFolder(cx);
+    else if (item?.kind === "skill") actions.setUpAgents(cx);
     cx.notify();
   }
 

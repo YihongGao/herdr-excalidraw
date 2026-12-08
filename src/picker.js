@@ -41,7 +41,7 @@ export class Picker {
 
   /** What ↑↓ Enter move over: the files, then the two actions. */
   items() {
-    return [...this.files.map((name) => ({ kind: "file", name })), { kind: "new" }, { kind: "folder" }];
+    return [...this.files.map((name) => ({ kind: "file", name })), { kind: "new" }, { kind: "folder" }, { kind: "skill" }];
   }
 
   async chooseFolder() {
@@ -74,7 +74,8 @@ export class Picker {
   }
 
   /**
-   * `t` is Herdr's theme; `actions`: open(name), openInTab?(name), newDrawing(), chooseFolder().
+   * `t` is Herdr's theme; `actions`: open(name), openInTab?(name), newDrawing(), chooseFolder(),
+   * setUpAgents().
    * `title` heads it; `escHint` shows "Esc" at the right, as Herdr's popups do; `bg` overrides
    * the popover background (a pane uses the terminals' background).
    */
@@ -93,7 +94,7 @@ export class Picker {
         : div(),
     ], (cx) => actions.open(name, cx)));
     const n = this.files.length;
-    const action = (i, glyph, label, onPress) => row(i === n ? "new-drawing" : "choose-folder", i, [
+    const action = (i, glyph, label, onPress) => row(["new-drawing", "choose-folder", "set-up-agents"][i - n], i, [
       div().w(14).flex_none().text_color(t.muted).child(glyph),
       div().flex_1().text_color(t.foreground).child(label),
     ], onPress);
@@ -111,6 +112,7 @@ export class Picker {
       v_flex().gap(2).pt(6).border_t_1().border_color(t.input).children([
         action(n, "+", "New drawing", (cx) => actions.newDrawing(cx)),
         action(n + 1, "…", "Choose folder", (cx) => actions.chooseFolder(cx)),
+        action(n + 2, "✦", "Set up agents: install the Claude Code skill", (cx) => actions.setUpAgents(cx)),
       ]),
     ]);
   }

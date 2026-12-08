@@ -5220,7 +5220,7 @@ var Picker = class {
   }
   /** What ↑↓ Enter move over: the files, then the two actions. */
   items() {
-    return [...this.files.map((name) => ({ kind: "file", name })), { kind: "new" }, { kind: "folder" }];
+    return [...this.files.map((name) => ({ kind: "file", name })), { kind: "new" }, { kind: "folder" }, { kind: "skill" }];
   }
   async chooseFolder() {
     const folder = await pickFolder({ prompt: "Folder with drawings" });
@@ -5249,7 +5249,8 @@ var Picker = class {
     return null;
   }
   /**
-   * `t` is Herdr's theme; `actions`: open(name), openInTab?(name), newDrawing(), chooseFolder().
+   * `t` is Herdr's theme; `actions`: open(name), openInTab?(name), newDrawing(), chooseFolder(),
+   * setUpAgents().
    * `title` heads it; `escHint` shows "Esc" at the right, as Herdr's popups do; `bg` overrides
    * the popover background (a pane uses the terminals' background).
    */
@@ -5268,7 +5269,7 @@ var Picker = class {
       }).child("new tab") : div()
     ], (cx) => actions.open(name, cx)));
     const n = this.files.length;
-    const action = (i, glyph, label, onPress) => row(i === n ? "new-drawing" : "choose-folder", i, [
+    const action = (i, glyph, label, onPress) => row(["new-drawing", "choose-folder", "set-up-agents"][i - n], i, [
       div().w(14).flex_none().text_color(t.muted).child(glyph),
       div().flex_1().text_color(t.foreground).child(label)
     ], onPress);
@@ -5283,7 +5284,8 @@ var Picker = class {
       n ? v_flex().id("file-list").h(listHeight).min_h(0).gap(2).overflow_y_scrollbar().children(files) : div().mx(4).px(10).h(ROW).flex().items_center().text_color(t.muted).child(empty),
       v_flex().gap(2).pt(6).border_t_1().border_color(t.input).children([
         action(n, "+", "New drawing", (cx) => actions.newDrawing(cx)),
-        action(n + 1, "\u2026", "Choose folder", (cx) => actions.chooseFolder(cx))
+        action(n + 1, "\u2026", "Choose folder", (cx) => actions.chooseFolder(cx)),
+        action(n + 2, "\u2726", "Set up agents: install the Claude Code skill", (cx) => actions.setUpAgents(cx))
       ])
     ]);
   }
@@ -5504,6 +5506,19 @@ var Excalidraw = class extends View {
           fail("can't create a drawing", e4);
         }
       }),
+      // Copies the skill shipped in this mod to ~/.claude/skills, where Claude Code finds it. Only
+      // on request: it writes outside Herdr's folder.
+      setUpAgents: (cx) => cx.spawn(async () => {
+        try {
+          const skill = await readTextFile(`${appHome()}/mods/excalidraw/skill/SKILL.md`);
+          if (skill == null) throw new Error("mods/excalidraw/skill/SKILL.md is missing");
+          const dest = `${home2()}/.claude/skills/excalidraw/SKILL.md`;
+          await writeTextFile2(dest, skill, await readTextFile(dest));
+          notify({ title: "Excalidraw: Claude Code skill installed", body: `${dest}. Agents now read and edit drawings with the mod's CLI.`, level: "info" });
+        } catch (e4) {
+          fail("can't install the skill", e4);
+        }
+      }),
       chooseFolder: (cx) => cx.spawn(async (cx2) => {
         if (await this.picker.chooseFolder()) cx2.notify();
       })
@@ -5520,6 +5535,7 @@ var Excalidraw = class extends View {
     if (item?.kind === "file") actions.open(item.name, cx);
     else if (item?.kind === "new") actions.newDrawing(cx);
     else if (item?.kind === "folder") actions.chooseFolder(cx);
+    else if (item?.kind === "skill") actions.setUpAgents(cx);
     cx.notify();
   }
   // ---- coordinates -------------------------------------------------------------------

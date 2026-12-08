@@ -1,5 +1,16 @@
 # Excalidraw for Herdr
 
+> **This is a fork of [coyaSONG/herdr-excalidraw](https://github.com/coyaSONG/herdr-excalidraw).**
+> All credit for the editor goes to its author. This fork adds:
+>
+> - Windows support: drive-letter paths, reloading on outside edits, Ctrl shortcuts, and shapes
+>   drawn at the right size when Herdr's zoom is not 100%.
+> - Resize and rotate handles on the selection.
+> - Opening beside a pane at side-panel width.
+> - Editing together with an agent: changes merge per element, a CLI for agents, and a Claude Code skill.
+>
+> If upstream takes these changes, use the original.
+
 ![Excalidraw in a Herdr pane](preview.png)
 
 Sketch diagrams right next to your terminals and agents. This [Herdr](https://herdr.dev) mod
@@ -96,10 +107,13 @@ node ~/.config/herdr-app/mods/excalidraw/cli.mjs apply drawing.excalidraw ops.js
   `mods/excalidraw/cli.mjs`.
 - Text width is estimated, as in the editor, so label boxes are close but not exact.
 
-To teach Claude Code to use it, install the skill:
+To teach Claude Code to use it, open the launcher (command palette: **Excalidraw: open a drawing**)
+and choose **Set up agents**. It copies the skill that comes with the mod
+(`mods/excalidraw/skill/SKILL.md`) to `~/.claude/skills/excalidraw/`. This is the only file the mod
+writes outside Herdr's folder and your drawings, and only when you choose it. To do it by hand:
 
 ```sh
-cp -r skills/excalidraw ~/.claude/skills/excalidraw
+cp -r ~/.config/herdr-app/mods/excalidraw/skill ~/.claude/skills/excalidraw
 ```
 
 The skill triggers on `.excalidraw` files, sketches, and wireframes. It tells the agent to read with
