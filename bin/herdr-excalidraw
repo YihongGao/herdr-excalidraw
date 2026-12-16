@@ -1,10 +1,21 @@
 #!/bin/sh
-# Opens an .excalidraw file in the Herdr excalidraw mod, beside the focused pane.
+# Opens an .excalidraw file in the Herdr excalidraw mod, beside the terminal it is run in (the
+# focused pane when run outside Herdr), and goes to it.
 #   herdr-excalidraw drawing.excalidraw            split right
 #   herdr-excalidraw --down drawing.excalidraw     split down
 #   herdr-excalidraw --tab drawing.excalidraw      new tab
 # A file that does not exist yet opens empty and is created on the first change.
 set -eu
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self=$link ;; *) self=$(dirname -- "$self")/$link ;; esac
+done
+cli=$(cd "$(dirname -- "$self")/.." && pwd -P)/mods/excalidraw/cli.mjs
+if [ -n "${HC_TERMINAL_ID:-}" ] && [ -f "$cli" ] && command -v node >/dev/null; then
+  exec node "$cli" open --focus "$@"
+fi
 
 where=right
 case "${1:-}" in

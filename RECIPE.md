@@ -64,8 +64,9 @@ disk (another editor, an agent, `git checkout`), the pane reloads it.
 Choosing a drawing:
 
 - In the launcher, a click on a row (or ↑/↓ and Enter) opens it with `pane.split {direction:
-  "right", pane: <the pane focused when the launcher opened>, mod, props: {file}}` and closes
-  the launcher; “new tab” opens it with `tab.new {name: <file name>, mod, props: {file}}`. With
+  "right", pane: <the pane focused when the launcher opened>, mod, props: {file, sidecar: true,
+  beside: <that pane>, opened: <now>}}` and closes the launcher. The new pane narrows itself to
+  420px once, the first time it is shown; “new tab” opens it with `tab.new {name: <file name>, mod, props: {file}}`. With
   no focused pane it opens in a new tab. ↑/↓ wrap and also reach the two action rows; Escape
   closes.
 - “New drawing” writes an empty drawing as `drawing.excalidraw`, else `drawing-2…`, in the
@@ -161,7 +162,11 @@ Choosing a drawing:
   that drawing's folder, and writes the drawing's embedded images (decoded from their data
   URLs) to `~/.config/herdr-app/data/herdr-excalidraw/` so `image()` can show them.
 - **Helper**: `bin/herdr-excalidraw [--right|--down|--tab] FILE` resolves the path and runs
-  `herdr-app do pane.split` / `tab.new` with the props.
+  `cli.mjs open --focus` in a Herdr terminal, else `herdr-app do pane.split` / `tab.new`.
+- **Agents**: `cli.mjs open FILE` finds the caller's pane from `$HC_TERMINAL_ID` in `herdr-app ls`,
+  splits beside it, names the pane after the file and gives the focus back; `--tab` uses the caller's
+  space. With no pane found it fails and opens nothing: Herdr's defaults are the person's pane and
+  space, and a tab can't move to another space.
 
 ## Watch out
 

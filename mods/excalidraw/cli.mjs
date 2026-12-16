@@ -12,7 +12,7 @@ globalThis.Path2D ??= class Path2D2 {
 
 // src/cli.js
 import { readFile, writeFile, rename, rm, mkdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve as resolve2 } from "node:path";
 
 // node_modules/@excalidraw/math/dist/prod/index.js
 var y = 1e-4;
@@ -4322,6 +4322,67 @@ var lineWidth = (text, size) => {
 };
 var installTextMetrics = () => Rx({ getLineWidth: (text, font) => lineWidth(text, parseFloat(font) || 20) });
 
+// src/open.js
+import { execFile } from "node:child_process";
+import { basename, resolve } from "node:path";
+import { promisify } from "node:util";
+
+// src/sidecar.js
+var sidecar = (file, beside) => ({ beside, file, opened: Date.now(), sidecar: true });
+
+// src/open.js
+var exec = promisify(execFile);
+async function herdr(...args) {
+  try {
+    return JSON.parse((await exec("herdr-app", args, { encoding: "utf8" })).stdout || "null");
+  } catch (e4) {
+    if (e4.code === "ENOENT") throw new Error("herdr-app is not on PATH; open works inside the Herdr desktop app");
+    throw new Error(`herdr-app ${args.slice(0, 2).join(" ")}: ${(e4.stderr || e4.message).trim()}`);
+  }
+}
+var command = (name, args) => herdr("do", name, JSON.stringify(args));
+function locate(tree, id) {
+  for (const space of tree?.spaces ?? []) {
+    for (const tab of space.tabs ?? []) {
+      const entry = (tab.terminals ?? []).find((t) => t.terminal === id || t.sub_agents?.includes(id));
+      if (entry?.pane) return { space: space.id, pane: entry.pane };
+    }
+  }
+  return null;
+}
+function openArgs(argv) {
+  const out = { where: "right", focus: false, name: null, file: null };
+  const rest = [...argv];
+  while (rest.length) {
+    const a = rest.shift();
+    if (a === "--right" || a === "--down" || a === "--tab") out.where = a.slice(2);
+    else if (a === "--focus") out.focus = true;
+    else if (a === "--name" && rest.length) out.name = rest.shift();
+    else if (a.startsWith("--") || out.file) return null;
+    else out.file = a;
+  }
+  return out.file ? out : null;
+}
+async function open({ where, focus, name, file }, id = process.env.HC_TERMINAL_ID) {
+  if (!id) throw new Error("HC_TERMINAL_ID is not set, so this is not a Herdr terminal; ask the person to open the drawing");
+  const path = resolve(file);
+  const title = name ?? basename(path);
+  const here = locate(await herdr("ls"), id);
+  if (!here) throw new Error(`terminal ${id} has no pane in Herdr; ask the person to open the drawing`);
+  if (where === "tab") {
+    const made = await command("tab.new", { name: title, space: here.space, mod: "excalidraw", props: { file: path }, focus });
+    return { ok: true, pane: made.pane, space: here.space };
+  }
+  const before = (await herdr("status"))?.focused_pane;
+  const props = where === "right" ? sidecar(path, here.pane) : { file: path };
+  const { pane } = await command("pane.split", { direction: where, pane: here.pane, mod: "excalidraw", props });
+  const warnings = [];
+  const attempt = (p2) => p2.catch((e4) => warnings.push(e4.message));
+  await attempt(command("pane.rename", { pane, name: title }));
+  if (!focus && before) await attempt(herdr("status").then((now) => now?.focused_pane === pane && command("pane.focus", { pane: before })));
+  return { ok: true, pane, space: here.space, ...warnings.length ? { warnings } : {} };
+}
+
 // src/cli.js
 installTextMetrics();
 var SHAPES = ["rectangle", "diamond", "ellipse"];
@@ -4586,6 +4647,8 @@ function summary(doc, file) {
 var USAGE = `usage:
   node cli.mjs summary <file.excalidraw>
   node cli.mjs apply <file.excalidraw> <ops.json | ->     (ops: JSON array; - reads stdin)
+  node cli.mjs open [--right|--down|--tab] [--name <name>] [--focus] <file.excalidraw>
+      beside the terminal that runs this, or with --tab in its space; keeps the person's focus unless --focus
 
 ops (coordinates in px, origin top-left, y grows down):
   {"op":"add","type":"rectangle|diamond|ellipse","id"?,"x","y","width"?,"height"?,"label"?,"strokeColor"?,"backgroundColor"?,"fillStyle"?,"roughness"?,...}
@@ -4626,7 +4689,8 @@ async function writeAtomic(file, text) {
     throw e4;
   }
 }
-async function main([cmd, file, opsSource]) {
+async function main([cmd, file, opsSource, ...more]) {
+  const opening = cmd === "open" && openArgs([file, opsSource, ...more].filter((a) => a !== void 0));
   if (cmd === "summary" && file) {
     try {
       await readFile(file);
@@ -4637,8 +4701,10 @@ async function main([cmd, file, opsSource]) {
   } else if (cmd === "apply" && file && opsSource) {
     const editor = new Editor(await load(file));
     const results = editor.run(await readOps(opsSource));
-    await writeAtomic(resolve(file), editor.text());
+    await writeAtomic(resolve2(file), editor.text());
     console.log(JSON.stringify({ ok: true, results }));
+  } else if (opening) {
+    console.log(JSON.stringify(await open(opening)));
   } else {
     console.error(USAGE);
     process.exitCode = cmd ? 2 : 0;

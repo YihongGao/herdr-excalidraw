@@ -32,6 +32,7 @@ import { buildLayers, toColor, fontName } from "./geometry.js";
 import { transformTargets, handleRects, handleAt, liveIds, beginTransform, applyTransform, cursorFor } from "./transform.js";
 import { Picker } from "./picker.js";
 import { History, emptyDocument, mergeElements, parseDocument, serializeDocument } from "./document.js";
+import { sidecar } from "./sidecar.js";
 
 // There is no text measuring API in Herdr mods. Excalidraw sizes text boxes with this:
 // Excalifont averages ~0.55em per Latin glyph; CJK and Hangul take a full em.
@@ -179,7 +180,7 @@ export default class Excalidraw extends View {
     this.fromPane = this.overlay ? focused()?.pane ?? null : null;
     // Opened beside a pane: narrow to a side panel once, like Files and Changes (Herdr has no
     // way for a mod to join that panel without the person cloning the shipped layout).
-    this.fitSidecar = Boolean(p.sidecar);
+    this.fitSidecar = Boolean(p.sidecar && p.beside && !localStorage.getItem("fitted"));
     cx.timer.every(200, (cx) => this.tick(cx));
     // A pane remembers the drawing chosen in it (props carry the one it was opened with).
     const file = resolveFile(p.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
@@ -248,7 +249,7 @@ export default class Excalidraw extends View {
       return;
     }
     if (tab || !this.fromPane) run("tab.new", { name: basename(path), mod: "excalidraw", props: { file: path } });
-    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: { file: path, sidecar: true } });
+    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: sidecar(path, this.fromPane) });
     closeOverlay(this.overlay);
   }
 
@@ -294,12 +295,14 @@ export default class Excalidraw extends View {
 
   // ---- coordinates -------------------------------------------------------------------
 
-  /** Moves this pane's left border so it is SIDECAR_WIDTH wide; only right after it was split off. */
+  /** Moves this pane's left border so it is SIDECAR_WIDTH wide, once, the first time it is shown. */
   narrowToSidecar(size) {
     if (!this.fitSidecar) return;
     this.fitSidecar = false;
-    // A fresh split has the focus; a pane restored at startup does not and keeps its width.
-    const pane = panes().find((p) => p.mod === "excalidraw" && p.focused);
+    // Kept with these props, which `opened` makes this pane's own, so a restart leaves its width alone.
+    localStorage.setItem("fitted", "1");
+    // A mod isn't told its own pane, so this moves the other side of the border: the right one of the pane it was split off.
+    const pane = panes().find((p) => p.pane === props().beside);
     // size is window px; pane.resize moves borders in px at Herdr's zoom.
     const px = Math.round(size.width / this.herdrZoom() - SIDECAR_WIDTH);
     if (pane && px > 8) run("pane.resize", { direction: "right", pane: pane.pane, px });

@@ -5,7 +5,7 @@ description: Read and edit .excalidraw drawings, GUI sketches, wireframes, and d
 
 # Excalidraw drawings in Herdr
 
-The person has the same `.excalidraw` file open in the Herdr Excalidraw editor. You edit the file with a command line tool. The editor shows your change within a second, and the person's edits reach the file about half a second after they make them. Both of you work on one file.
+The person has the same `.excalidraw` file open in the Herdr Excalidraw editor, or you open it for them with `open`. You edit the file with a command line tool. The editor shows your change within a second, and the person's edits reach the file about half a second after they make them. Both of you work on one file.
 
 ## Rules
 
@@ -43,6 +43,20 @@ vsdu1 arrow x=344 y=160 w=152 h=0 label="POST /login" stroke=#1e1e1e fill=transp
 - `from` and `to` are the ids an arrow connects. A `-` means that end is loose.
 - `group=` lists group ids. Elements with the same group id move together in the editor.
 - Deleted elements do not appear.
+
+## Open a drawing for the person
+
+```sh
+node "$CLI" open drawing.excalidraw
+node "$CLI" open --tab --name "Login wireframe" drawing.excalidraw
+```
+
+`open` puts the drawing beside your own terminal, as a side panel, and leaves the person's focus where it is. Then tell them where it is.
+
+- Use `open`, not `herdr-app do tab.new` or `pane.split`. Without an explicit target those two act on the space and pane the person is looking at, which may belong to other work, and a tab can't be moved to another space afterwards.
+- Run it once per drawing. If the person already has the file open, just edit it.
+- Use `--tab` only when the person asks for a tab. It opens in your own space, behind the tab they are looking at.
+- If it fails, say so and give the person the full path, to open with "Excalidraw: open a drawing" in the command palette. Don't try another way.
 
 ## Edit a drawing
 
@@ -100,7 +114,7 @@ The person sees changes live in the Herdr pane. You see them as text from `summa
 herdr-app shot drawing-check.png
 ```
 
-The command prints the PNG path. Open that file with an image viewer tool. It captures the whole window, so the drawing must be visible in a pane. Ask the person to open it there if it is not. Delete the PNG when you finish.
+The command prints the PNG path. Open that file with an image viewer tool. It captures the whole window, so the drawing must be visible in a pane. If it is in a tab the person isn't looking at, ask them to go there rather than switching for them. Delete the PNG when you finish.
 
 ## When the person edits at the same time
 
