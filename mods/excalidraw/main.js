@@ -5291,6 +5291,9 @@ var Picker = class {
   }
 };
 
+// src/sidecar.js
+var sidecar = (file, beside) => ({ beside, file, opened: Date.now(), sidecar: true });
+
 // src/main.js
 var isWide = (c2) => c2 >= 4352 && c2 <= 4447 || c2 >= 11904 && c2 <= 42191 || c2 >= 44032 && c2 <= 55203 || c2 >= 63744 && c2 <= 64255 || c2 >= 65072 && c2 <= 65103 || c2 >= 65280 && c2 <= 65376 || c2 >= 65504 && c2 <= 65510 || c2 >= 127744 && c2 <= 129791;
 var lineWidth = (text, size) => {
@@ -5430,7 +5433,7 @@ var Excalidraw = class extends View {
     const p2 = props() ?? {};
     this.overlay = p2.overlay ?? null;
     this.fromPane = this.overlay ? focused()?.pane ?? null : null;
-    this.fitSidecar = Boolean(p2.sidecar);
+    this.fitSidecar = Boolean(p2.sidecar && p2.beside && !localStorage.getItem("fitted"));
     cx.timer.every(200, (cx2) => this.tick(cx2));
     const file = resolveFile(p2.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
     if (file) this.openFile(file, cx);
@@ -5491,7 +5494,7 @@ var Excalidraw = class extends View {
       return;
     }
     if (tab || !this.fromPane) run("tab.new", { name: basename(path), mod: "excalidraw", props: { file: path } });
-    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: { file: path, sidecar: true } });
+    else run("pane.split", { direction: "right", pane: this.fromPane, mod: "excalidraw", props: sidecar(path, this.fromPane) });
     closeOverlay(this.overlay);
   }
   pickerActions() {
@@ -5539,11 +5542,12 @@ var Excalidraw = class extends View {
     cx.notify();
   }
   // ---- coordinates -------------------------------------------------------------------
-  /** Moves this pane's left border so it is SIDECAR_WIDTH wide; only right after it was split off. */
+  /** Moves this pane's left border so it is SIDECAR_WIDTH wide, once, the first time it is shown. */
   narrowToSidecar(size) {
     if (!this.fitSidecar) return;
     this.fitSidecar = false;
-    const pane = panes().find((p2) => p2.mod === "excalidraw" && p2.focused);
+    localStorage.setItem("fitted", "1");
+    const pane = panes().find((p2) => p2.pane === props().beside);
     const px = Math.round(size.width / this.herdrZoom() - SIDECAR_WIDTH);
     if (pane && px > 8) run("pane.resize", { direction: "right", pane: pane.pane, px });
   }

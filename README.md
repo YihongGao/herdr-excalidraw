@@ -49,12 +49,13 @@ It drops down from the top like Herdr's own picker and follows your theme.
 Inside the editor, **Open…** in the bottom bar switches that pane to another drawing. A pane
 opened without a file shows the same list in place, and remembers what you pick.
 
-From a shell or an agent:
+From a shell in Herdr:
 
 ```sh
-bin/herdr-excalidraw drawing.excalidraw          # beside the focused pane (--down, --tab)
-herdr-app do pane.split --direction right --mod excalidraw --props '{"file":"/abs/path/drawing.excalidraw"}'
+bin/herdr-excalidraw drawing.excalidraw          # beside this terminal (--down, --tab)
 ```
+
+An agent uses `cli.mjs open`, which leaves your focus alone: see [Agents](#agents).
 
 ## Draw
 
@@ -96,6 +97,7 @@ writing Excalidraw JSON by hand.
 ```sh
 node ~/.config/herdr-app/mods/excalidraw/cli.mjs summary drawing.excalidraw
 node ~/.config/herdr-app/mods/excalidraw/cli.mjs apply drawing.excalidraw ops.json   # or - for stdin
+node ~/.config/herdr-app/mods/excalidraw/cli.mjs open drawing.excalidraw             # --down, --tab, --name, --focus
 ```
 
 - `summary` lists each element on one line: id, type, position, size, label, colors, what each
@@ -103,6 +105,10 @@ node ~/.config/herdr-app/mods/excalidraw/cli.mjs apply drawing.excalidraw ops.js
 - `apply` takes a JSON array of `add`, `update`, `delete`, and `connect` operations. It builds complete
   elements (bound labels, bound arrows), writes the file in one step, and prints the new ids. If an
   operation fails, nothing is written.
+- `open` shows the drawing beside the terminal it is run in, whatever space or tab you are looking at,
+  and gives the focus back if the split took it. `--tab` opens a tab in that terminal's space instead.
+  It stops with an error rather than opening somewhere else: Herdr's own `pane.split` and `tab.new`
+  default to the pane and space you are looking at, not the agent's.
 - The tool needs Node 18 or later and no `node_modules`. `node build.mjs` bundles it into
   `mods/excalidraw/cli.mjs`.
 - Text width is estimated, as in the editor, so label boxes are close but not exact.
@@ -116,8 +122,8 @@ writes outside Herdr's folder and your drawings, and only when you choose it. To
 cp -r ~/.config/herdr-app/mods/excalidraw/skill ~/.claude/skills/excalidraw
 ```
 
-The skill triggers on `.excalidraw` files, sketches, and wireframes. It tells the agent to read with
-`summary`, edit with `apply`, and look at the result with `herdr-app shot`.
+The skill triggers on `.excalidraw` files, sketches, and wireframes. It tells the agent to show a
+drawing with `open`, read with `summary`, edit with `apply`, and look at the result with `herdr-app shot`.
 
 If an agent and you edit the same drawing together, changes merge per element. An agent edit to one
 shape does not undo your edit to another. If you both change the same shape, the newer version wins and a
@@ -141,9 +147,10 @@ notification tells you.
 - `src/picker.js` — the drawing list (launcher and in-pane).
 - `src/geometry.js` — elements to native paths, text and image boxes, layers.
 - `src/document.js` — reading (with defaults for older files), writing, undo history, element merge.
-- `src/cli.js` — the agent command line tool (`summary`, `apply`), bundled to `mods/excalidraw/cli.mjs`.
+- `src/open.js` — `open`: finds the caller's pane and splits beside it.
+- `src/cli.js` — the agent command line tool (`summary`, `apply`, `open`), bundled to `mods/excalidraw/cli.mjs`.
 - `skills/excalidraw/SKILL.md` — the Claude Code skill for agents.
-- `test/` — `node --test` (merge rules, CLI round trip).
+- `test/` — `node --test` (merge rules, CLI round trip, where `open` opens).
 - `src/shim.js` — browser globals the Excalidraw packages need, and a `setTimeout` queue.
 - `build.mjs` — bundles into `mods/excalidraw/` (committed), patches roughjs for QuickJS,
   copies Excalifont; `--install` copies the mod into Herdr.

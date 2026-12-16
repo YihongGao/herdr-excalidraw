@@ -1,5 +1,5 @@
 // Agent interface to .excalidraw files: `summary` lists a drawing compactly, `apply` edits it
-// from a list of operations so nobody hand-writes element JSON. Bundled by build.mjs into
+// from a list of operations so nobody hand-writes element JSON, `open` shows it to the person. Bundled by build.mjs into
 // mods/excalidraw/cli.mjs; it shares document.js with the editor so both write one format.
 import "./node-shim.js";
 import { readFile, writeFile, rename, rm, mkdir } from "node:fs/promises";
@@ -11,6 +11,7 @@ import {
 import { FONT_FAMILY, ROUNDNESS, getLineHeight, DEFAULT_FONT_SIZE } from "@excalidraw/common";
 import { emptyDocument, parseDocument, serializeDocument } from "./document.js";
 import { installTextMetrics } from "./metrics.js";
+import { open, openArgs } from "./open.js";
 
 installTextMetrics();
 
@@ -274,6 +275,8 @@ function summary(doc, file) {
 const USAGE = `usage:
   node cli.mjs summary <file.excalidraw>
   node cli.mjs apply <file.excalidraw> <ops.json | ->     (ops: JSON array; - reads stdin)
+  node cli.mjs open [--right|--down|--tab] [--name <name>] [--focus] <file.excalidraw>
+      beside the terminal that runs this, or with --tab in its space; keeps the person's focus unless --focus
 
 ops (coordinates in px, origin top-left, y grows down):
   {"op":"add","type":"rectangle|diamond|ellipse","id"?,"x","y","width"?,"height"?,"label"?,"strokeColor"?,"backgroundColor"?,"fillStyle"?,"roughness"?,...}
@@ -304,7 +307,8 @@ async function writeAtomic(file, text) {
   try { await writeFile(tmp, text); await rename(tmp, file); } catch (e) { await rm(tmp, { force: true }); throw e; }
 }
 
-async function main([cmd, file, opsSource]) {
+async function main([cmd, file, opsSource, ...more]) {
+  const opening = cmd === "open" && openArgs([file, opsSource, ...more].filter((a) => a !== undefined));
   if (cmd === "summary" && file) {
     try { await readFile(file); } catch (e) { throw new Error(`can't read ${file}: ${e.message}`); }
     console.log(summary(await load(file), file));
@@ -313,6 +317,8 @@ async function main([cmd, file, opsSource]) {
     const results = editor.run(await readOps(opsSource));
     await writeAtomic(resolve(file), editor.text());
     console.log(JSON.stringify({ ok: true, results }));
+  } else if (opening) {
+    console.log(JSON.stringify(await open(opening)));
   } else {
     console.error(USAGE);
     process.exitCode = cmd ? 2 : 0;
