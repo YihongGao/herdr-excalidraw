@@ -27,7 +27,7 @@ globalThis.Path2D ??= class Path2D { constructor(d) { this.d = d; } };
 // src/main.js
 import { View, div as div2, PathBuilder as PathBuilder2, image, svg } from "gpui-kit";
 import { TextareaState, Textarea } from "gpui-base";
-import { props, settings, theme, readTextFile, writeTextFile as writeTextFile2, watchFolder, notify, home as home2, appHome, run, focused, panes, closeOverlay } from "herdr";
+import { props, settings, theme, readTextFile, writeTextFile as writeTextFile2, watchFolder, notify, home as home2, appHome, run, focused, panes, closeOverlay, nextCommand } from "herdr";
 import { Buffer } from "buffer";
 import * as fs3 from "fs/promises";
 
@@ -5294,6 +5294,14 @@ var Picker = class {
 // src/sidecar.js
 var sidecar = (file, beside) => ({ beside, file, opened: Date.now(), sidecar: true });
 
+// src/zoom.js
+var MIN_ZOOM = 0.1;
+var MAX_ZOOM = 30;
+var ZOOM_STEP = 1.2;
+var clampZoom = (vz) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, vz));
+var wheelFactor = (deltaY) => Math.exp(deltaY * 0.01);
+var pinchFactor = (delta) => Math.max(0, 1 + delta);
+
 // src/main.js
 var isWide = (c2) => c2 >= 4352 && c2 <= 4447 || c2 >= 11904 && c2 <= 42191 || c2 >= 44032 && c2 <= 55203 || c2 >= 63744 && c2 <= 64255 || c2 >= 65072 && c2 <= 65103 || c2 >= 65280 && c2 <= 65376 || c2 >= 65504 && c2 <= 65510 || c2 >= 127744 && c2 <= 129791;
 var lineWidth = (text, size) => {
@@ -5345,8 +5353,6 @@ var BACKGROUNDS = ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99"];
 var FONT_SIZES = [["S", 16], ["M", 20], ["L", 28], ["XL", 36]];
 var SELECTION = "#6965db";
 var UI = { surface: "#ffffff", border: "#e9ecef", swatchBorder: "#ced4da", foreground: "#1e1e1e", muted: "#868e96", selected: "#e0dfff", hover: "#f1f0ff" };
-var MIN_ZOOM = 0.1;
-var MAX_ZOOM = 30;
 var dirname = (p2) => p2.slice(0, p2.lastIndexOf("/")) || "/";
 var basename = (p2) => p2.slice(p2.lastIndexOf("/") + 1);
 var winPath = (p2) => p2.replace(/\\/g, "/").replace(/^([a-z]):/, (_m, d) => d.toUpperCase() + ":");
@@ -5435,6 +5441,9 @@ var Excalidraw = class extends View {
     this.fromPane = this.overlay ? focused()?.pane ?? null : null;
     this.fitSidecar = Boolean(p2.sidecar && p2.beside && !localStorage.getItem("fitted"));
     cx.timer.every(200, (cx2) => this.tick(cx2));
+    cx.spawn(async (cx2) => {
+      for (; ; ) this.onCommand(await nextCommand(), cx2);
+    });
     const file = resolveFile(p2.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
     if (file) this.openFile(file, cx);
     else this.showPicker(cx);
@@ -5845,7 +5854,7 @@ var Excalidraw = class extends View {
     const bg = toColor(this.doc.appState.viewBackgroundColor) ?? "#ffffff";
     const handle = this.handleCursor();
     const cursor = (el) => handle ? el[handle]() : this.tool === "hand" || this.spaceDown ? el.cursor_grab() : this.tool === "text" ? el.cursor_text() : this.tool === "selection" ? el.cursor_default() : el.cursor_crosshair();
-    const canvas = cursor(div2().id("canvas").absolute().top(0).left(0).size_full().bg(bg).overflow_hidden()).on_mouse_down("left", (e4, cx) => this.onDown(e4, cx)).on_mouse_down("middle", (e4, cx) => this.onPanStart(e4, cx)).on_mouse_move((e4, cx) => this.onMove(e4, cx)).on_mouse_up("left", (e4, cx) => this.onUp(cx)).on_mouse_up("middle", (e4, cx) => this.onUp(cx)).on_scroll_wheel((e4, cx) => this.onWheel(e4, cx)).child(div2().absolute().left(this.scrollX * this.vz).top(this.scrollY * this.vz).size_full().children([...this.visibleLayerViews(), this.liveView, ...this.textEditor()])).child(this.emptyHint());
+    const canvas = cursor(div2().id("canvas").absolute().top(0).left(0).size_full().bg(bg).overflow_hidden()).on_mouse_down("left", (e4, cx) => this.onDown(e4, cx)).on_mouse_down("middle", (e4, cx) => this.onPanStart(e4, cx)).on_mouse_move((e4, cx) => this.onMove(e4, cx)).on_mouse_up("left", (e4, cx) => this.onUp(cx)).on_mouse_up("middle", (e4, cx) => this.onUp(cx)).on_scroll_wheel((e4, cx) => this.onWheel(e4, cx)).on_pinch((e4, cx) => this.zoomBy(pinchFactor(e4.delta), e4.local_position ?? null, cx)).child(div2().absolute().left(this.scrollX * this.vz).top(this.scrollY * this.vz).size_full().children([...this.visibleLayerViews(), this.liveView, ...this.textEditor()])).child(this.emptyHint());
     return root.track_focus(this.focus).on_key_down((e4, cx) => this.onKey(e4, cx)).on_key_up((e4, cx) => {
       if (e4.key === "space") {
         this.spaceDown = false;
@@ -5954,9 +5963,9 @@ var Excalidraw = class extends View {
   statusBar(t) {
     const state = this.editing ? "Editing text \xB7 Esc to finish" : this.saveError ? `Save failed: ${this.saveError}` : this.saving ? "Saving\u2026" : this.dirty ? "Unsaved" : this.lastText == null ? "New file" : "Saved";
     return div2().absolute().bottom(8).left(8).flex().gap(6).items_center().text_size(12).text_color(t.muted).children([
-      this.button("zoom-out", "\u2212", false, t, (cx) => this.zoomBy(1 / 1.2, null, cx)),
+      this.button("zoom-out", "\u2212", false, t, (cx) => this.zoomBy(1 / ZOOM_STEP, null, cx)),
       this.button("zoom-reset", `${Math.round(this.vz * 100)}%`, false, t, (cx) => this.setZoom(1, null, cx)),
-      this.button("zoom-in", "+", false, t, (cx) => this.zoomBy(1.2, null, cx)),
+      this.button("zoom-in", "+", false, t, (cx) => this.zoomBy(ZOOM_STEP, null, cx)),
       this.button("undo", "\u21B6", false, t, (cx) => this.undo(cx)),
       this.button("redo", "\u21B7", false, t, (cx) => this.redo(cx)),
       this.button("open", "Open\u2026", false, t, (cx) => this.switchFile(cx)),
@@ -6402,7 +6411,7 @@ var Excalidraw = class extends View {
   onWheel(e4, cx) {
     const m = e4.modifiers ?? {};
     if (m.platform || m.control) {
-      this.zoomBy(Math.exp(-e4.delta.y * 0.01), e4.local_position ?? null, cx);
+      this.zoomBy(wheelFactor(e4.delta.y), e4.local_position ?? null, cx);
       return;
     }
     const s = this.scale();
@@ -6417,7 +6426,7 @@ var Excalidraw = class extends View {
   }
   /** Zooms about `at` (pointer, GPUI px) or the view's center, keeping that point still. */
   setZoom(vz, at, cx) {
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, vz));
+    const next = clampZoom(vz);
     if (next === this.vz) return;
     const anchor = at ?? { x: (this.size?.width ?? 800) / 2, y: (this.size?.height ?? 600) / 2 };
     const before = this.toScene(anchor);
@@ -6441,7 +6450,7 @@ var Excalidraw = class extends View {
     const [x1, y1, x2, y22] = tt2(els);
     const w3 = (this.size?.width ?? 800) / this.herdrZoom();
     const h2 = (this.size?.height ?? 600) / this.herdrZoom();
-    this.vz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((w3 - 80) / Math.max(x2 - x1, 1), (h2 - 120) / Math.max(y22 - y1, 1))));
+    this.vz = clampZoom(Math.min((w3 - 80) / Math.max(x2 - x1, 1), (h2 - 120) / Math.max(y22 - y1, 1)));
     this.scrollX = (w3 / this.vz - (x2 - x1)) / 2 - x1;
     this.scrollY = (h2 / this.vz - (y22 - y1)) / 2 - y1;
     this.rebuild(cx);
@@ -6464,6 +6473,14 @@ var Excalidraw = class extends View {
     this.rebuild(cx);
   }
   // ---- keys --------------------------------------------------------------------------
+  /** Commands keys.json binds in its "mod:excalidraw" section. */
+  onCommand(command, cx) {
+    if (!["zoom_in", "zoom_out", "zoom_reset"].includes(command)) return;
+    if (!this.focus.is_focused() && !this.editing) return;
+    if (this.status !== "ready") return run(`app.${command}`);
+    if (command === "zoom_reset") return this.setZoom(1, null, cx);
+    this.zoomBy(command === "zoom_in" ? ZOOM_STEP : 1 / ZOOM_STEP, null, cx);
+  }
   onKey(e4, cx) {
     if (this.editing) {
       if (e4.key === "escape") this.endEdit(cx, {});

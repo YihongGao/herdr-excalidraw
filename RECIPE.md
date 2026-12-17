@@ -96,9 +96,10 @@ Choosing a drawing:
 - Moving shapes drags the text inside them and keeps attached arrows attached. Moving an arrow
   without the shapes it is attached to detaches it.
 - The panel sets the style of the selection (one undo step) and of what you draw next.
-- Scroll pans, shift-scroll pans sideways. `cmd`/`ctrl`-scroll zooms about the pointer
-  (`exp(-dy × 0.01)` per event, 10%–3000%). `+`/`−` zoom by 1.2 about the center; the percent
-  button and `shift-0` return to 100%; `shift-1` fits the drawing (80px side margin, 120px
+- Scroll pans, shift-scroll pans sideways. A trackpad pinch (`1 + delta` per event) and
+  `cmd`/`ctrl`-scroll (`exp(dy × 0.01)` per event, so content moving down zooms in) zoom about
+  the pointer, 10%–3000%. `+`/`−` and `cmd-=`/`cmd--` zoom by 1.2 about the center; the percent
+  button, `cmd-0` and `shift-0` return to 100%; `shift-1` fits the drawing (80px side margin, 120px
   vertical).
 - Saving: 400ms after the last change, once no drag or text edit is in progress, the whole
   file is written with `writeTextFile(path, text, lastText)`. A file that doesn't exist opens
@@ -116,11 +117,18 @@ Choosing a drawing:
   `fonts/Excalifont-Regular.ttf` with `fonts/OFL.txt`, `icons/<tool>.svg` (24×24 strokes,
   drawn with `svg()` from `mods/excalidraw/icons`, so the folder keeps that name), and license
   files. No `layouts/`.
-- **A `keys.json` snippet**, merged into the person's keys (both sections, so it works while a
-  terminal has focus):
+- **A `keys.json` snippet**, merged into the person's keys (`cmd-shift-e` in both sections, so it
+  works while a terminal has focus; `mod:excalidraw` applies while a drawing has the keyboard):
 
   ```json
-  { "global": { "cmd-shift-e": "mod.open:excalidraw" }, "terminal": { "cmd-shift-e": "mod.open:excalidraw" } }
+  {
+    "global": { "cmd-shift-e": "mod.open:excalidraw" },
+    "terminal": { "cmd-shift-e": "mod.open:excalidraw" },
+    "mod:excalidraw": {
+      "cmd-=": "excalidraw.zoom_in", "cmd-+": "excalidraw.zoom_in",
+      "cmd--": "excalidraw.zoom_out", "cmd-0": "excalidraw.zoom_reset"
+    }
+  }
   ```
 - **Source** (`src/`), bundled by `build.mjs` (esbuild, ESM, platform neutral, `gpui-kit`,
   `gpui-base`, `herdr`, `buffer`, `fs/promises` external):
@@ -151,7 +159,8 @@ Choosing a drawing:
   `getBoundTextElement`, `redrawTextBoundingBox`, `refreshTextDimensions`,
   `setCustomTextMetricsProvider`.
 - **Herdr functions**: `props` (`file`, `overlay`), `settings` (zoom), `theme` (the list and
-  the loading/error message), `focused`, `panes`, `run` (`pane.split`, `tab.new`), `closeOverlay`,
+  the loading/error message), `focused`, `panes`, `run` (`pane.split`, `tab.new`, `app.zoom_*`),
+  `nextCommand` (the zoom keys), `closeOverlay`,
   `pickFolder`, `readTextFile`, `writeTextFile`, `watchFolder`, `notify`, `home`, `appHome`;
   `fs/promises` `readdir`/`exists`/`mkdir`/`writeFile`; `localStorage`.
   `picker.js` is the list: folder listing, new-drawing names, keys, the rows; it reads
@@ -189,8 +198,10 @@ Choosing a drawing:
   changes in their own retained view.
 - `TextareaState.focus()` before the textarea is mounted leaves keys with the canvas, where
   letters switch tools. Focus it on the next frame.
-- Herdr owns `cmd-=`, `cmd--` and `cmd-0` (its own zoom). Shift+1 and Shift+0 reach the pane as
-  `!` and `)` with shift already consumed.
+- Herdr binds `cmd-=`, `cmd--` and `cmd-0` globally (its own zoom), so they never reach
+  `on_key_down`: the `mod:excalidraw` keys send them to `nextCommand()` instead. In the list of
+  drawings the mod hands them back to Herdr (`app.zoom_in` and so on).
+- Shift+1 and Shift+0 reach the pane as `!` and `)` with shift already consumed.
 - There is no text measuring API: text boxes come from an estimate (0.55 em per Latin glyph,
   1 em for CJK and Hangul), so selection boxes around text are approximate. Excalifont has no
   Hangul; it falls back to a system font. Mod fonts load at Herdr start or on a look change.
@@ -225,5 +236,7 @@ Choosing a drawing:
   rectangle as its `containerId`; dragging from inside that rectangle moves both. A click inside
   an unfilled ellipse selects it.
 - Editing the file from outside redraws the pane within a second.
+- Pinching out, and `cmd`-scroll moving the content down, zoom in with the point under the pointer
+  staying put; `cmd-=` zooms the drawing, not Herdr.
 - `+` zooms 1.2× about the canvas center, the percent button and `shift-0` return to 100%,
   `shift-1` fits the drawing, scrolling pans.
