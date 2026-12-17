@@ -1,4 +1,10 @@
 {
   "global": { "cmd-shift-e": "mod.open:excalidraw" },
-  "terminal": { "cmd-shift-e": "mod.open:excalidraw" }
+  "terminal": { "cmd-shift-e": "mod.open:excalidraw" },
+  "mod:excalidraw": {
+    "cmd-=": "excalidraw.zoom_in",
+    "cmd-+": "excalidraw.zoom_in",
+    "cmd--": "excalidraw.zoom_out",
+    "cmd-0": "excalidraw.zoom_reset"
+  }
 }

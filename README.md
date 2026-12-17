@@ -25,7 +25,8 @@ Pick one:
 - **Ask your agent** (in Herdr):
   `Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/YihongGao/herdr-excalidraw`
 - **Copy it yourself**: copy `mods/excalidraw` into `~/.config/herdr-app/mods/`, and merge
-  [`keys.json`](keys.json) into `~/.config/herdr-app/keys.json` (it binds <kbd>⌘⇧E</kbd>).
+  [`keys.json`](keys.json) into `~/.config/herdr-app/keys.json` (it binds <kbd>⌘⇧E</kbd>,
+  and <kbd>⌘=</kbd> <kbd>⌘-</kbd> <kbd>⌘0</kbd> to the canvas zoom while a drawing has the keyboard).
 - **Build from source**: `npm install && node build.mjs --install` (then merge `keys.json` as above).
 
 Then restart Herdr once so it loads the Excalifont handwriting font that comes with the mod.
@@ -75,9 +76,11 @@ chip (remembered per pane).
 
 **Keys:** <kbd>⌫</kbd> delete · <kbd>⌘Z</kbd> undo · <kbd>⌘⇧Z</kbd> redo · <kbd>⌘A</kbd>
 select all · arrows nudge · <kbd>Enter</kbd> edit text · <kbd>Esc</kbd> deselect.
-**View:** scroll to pan · <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+scroll to zoom · <kbd>⇧1</kbd> fit
-everything · <kbd>⇧0</kbd> back to 100% · − / + in the bottom bar.
-(<kbd>⌘=</kbd> <kbd>⌘-</kbd> <kbd>⌘0</kbd> stay Herdr's own zoom.)
+**View:** scroll to pan · pinch, or <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+scroll, to zoom at the pointer ·
+<kbd>⌘=</kbd> <kbd>⌘-</kbd> zoom · <kbd>⌘0</kbd> or <kbd>⇧0</kbd> back to 100% · <kbd>⇧1</kbd> fit
+everything · − / + in the bottom bar.
+(<kbd>⌘=</kbd> <kbd>⌘-</kbd> <kbd>⌘0</kbd> need the `mod:excalidraw` section of [`keys.json`](keys.json);
+without it, and outside a drawing, they are Herdr's own zoom.)
 
 ## Saving and sync
 

@@ -2,7 +2,7 @@
 // pane); opened with mod.open:excalidraw it is a launcher that opens drawings beside the pane.
 import { View, div, PathBuilder, image, svg } from "gpui-kit";
 import { TextareaState, Textarea } from "gpui-base";
-import { props, settings, theme, readTextFile, writeTextFile, watchFolder, notify, home, appHome, run, focused, panes, closeOverlay } from "herdr";
+import { props, settings, theme, readTextFile, writeTextFile, watchFolder, notify, home, appHome, run, focused, panes, closeOverlay, nextCommand } from "herdr";
 import { Buffer } from "buffer";
 import * as fs from "fs/promises";
 import {
@@ -33,6 +33,7 @@ import { transformTargets, handleRects, handleAt, liveIds, beginTransform, apply
 import { Picker } from "./picker.js";
 import { History, emptyDocument, mergeElements, parseDocument, serializeDocument } from "./document.js";
 import { sidecar } from "./sidecar.js";
+import { ZOOM_STEP, clampZoom, pinchFactor, wheelFactor } from "./zoom.js";
 
 // There is no text measuring API in Herdr mods. Excalidraw sizes text boxes with this:
 // Excalifont averages ~0.55em per Latin glyph; CJK and Hangul take a full em.
@@ -75,8 +76,6 @@ const SELECTION = "#6965db";
 // The toolbar and panels float on the drawing's (light) canvas, so they keep Excalidraw's
 // light palette rather than Herdr's theme, which may be dark.
 const UI = { surface: "#ffffff", border: "#e9ecef", swatchBorder: "#ced4da", foreground: "#1e1e1e", muted: "#868e96", selected: "#e0dfff", hover: "#f1f0ff" };
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 30;
 
 const dirname = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
 const basename = (p) => p.slice(p.lastIndexOf("/") + 1);
@@ -182,6 +181,7 @@ export default class Excalidraw extends View {
     // way for a mod to join that panel without the person cloning the shipped layout).
     this.fitSidecar = Boolean(p.sidecar && p.beside && !localStorage.getItem("fitted"));
     cx.timer.every(200, (cx) => this.tick(cx));
+    cx.spawn(async (cx) => { for (;;) this.onCommand(await nextCommand(), cx); });
     // A pane remembers the drawing chosen in it (props carry the one it was opened with).
     const file = resolveFile(p.file) ?? (this.overlay ? null : resolveFile(localStorage.getItem("file")));
     if (file) this.openFile(file, cx);
@@ -604,6 +604,7 @@ export default class Excalidraw extends View {
       .on_mouse_up("left", (e, cx) => this.onUp(cx))
       .on_mouse_up("middle", (e, cx) => this.onUp(cx))
       .on_scroll_wheel((e, cx) => this.onWheel(e, cx))
+      .on_pinch((e, cx) => this.zoomBy(pinchFactor(e.delta), e.local_position ?? null, cx))
       .child(div().absolute().left(this.scrollX * this.vz).top(this.scrollY * this.vz).size_full()
         .children([...this.visibleLayerViews(), this.liveView, ...this.textEditor()]))
       .child(this.emptyHint());
@@ -734,9 +735,9 @@ export default class Excalidraw extends View {
   statusBar(t) {
     const state = this.editing ? "Editing text · Esc to finish" : this.saveError ? `Save failed: ${this.saveError}` : this.saving ? "Saving…" : this.dirty ? "Unsaved" : this.lastText == null ? "New file" : "Saved";
     return div().absolute().bottom(8).left(8).flex().gap(6).items_center().text_size(12).text_color(t.muted).children([
-      this.button("zoom-out", "−", false, t, (cx) => this.zoomBy(1 / 1.2, null, cx)),
+      this.button("zoom-out", "−", false, t, (cx) => this.zoomBy(1 / ZOOM_STEP, null, cx)),
       this.button("zoom-reset", `${Math.round(this.vz * 100)}%`, false, t, (cx) => this.setZoom(1, null, cx)),
-      this.button("zoom-in", "+", false, t, (cx) => this.zoomBy(1.2, null, cx)),
+      this.button("zoom-in", "+", false, t, (cx) => this.zoomBy(ZOOM_STEP, null, cx)),
       this.button("undo", "↶", false, t, (cx) => this.undo(cx)),
       this.button("redo", "↷", false, t, (cx) => this.redo(cx)),
       this.button("open", "Open…", false, t, (cx) => this.switchFile(cx)),
@@ -1191,7 +1192,7 @@ export default class Excalidraw extends View {
   onWheel(e, cx) {
     const m = e.modifiers ?? {};
     if (m.platform || m.control) {
-      this.zoomBy(Math.exp(-e.delta.y * 0.01), e.local_position ?? null, cx);
+      this.zoomBy(wheelFactor(e.delta.y), e.local_position ?? null, cx);
       return;
     }
     const s = this.scale();
@@ -1206,7 +1207,7 @@ export default class Excalidraw extends View {
 
   /** Zooms about `at` (pointer, GPUI px) or the view's center, keeping that point still. */
   setZoom(vz, at, cx) {
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, vz));
+    const next = clampZoom(vz);
     if (next === this.vz) return;
     const anchor = at ?? { x: (this.size?.width ?? 800) / 2, y: (this.size?.height ?? 600) / 2 };
     const before = this.toScene(anchor);
@@ -1233,7 +1234,7 @@ export default class Excalidraw extends View {
     // In layout pixels: one scene unit is one layout pixel at view zoom 1.
     const w = (this.size?.width ?? 800) / this.herdrZoom();
     const h = (this.size?.height ?? 600) / this.herdrZoom();
-    this.vz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((w - 80) / Math.max(x2 - x1, 1), (h - 120) / Math.max(y2 - y1, 1))));
+    this.vz = clampZoom(Math.min((w - 80) / Math.max(x2 - x1, 1), (h - 120) / Math.max(y2 - y1, 1)));
     this.scrollX = (w / this.vz - (x2 - x1)) / 2 - x1;
     this.scrollY = (h / this.vz - (y2 - y1)) / 2 - y1;
     this.rebuild(cx);
@@ -1261,6 +1262,17 @@ export default class Excalidraw extends View {
 
   // ---- keys --------------------------------------------------------------------------
 
+  /** Commands keys.json binds in its "mod:excalidraw" section. */
+  onCommand(command, cx) {
+    if (!["zoom_in", "zoom_out", "zoom_reset"].includes(command)) return;
+    // Several drawings can be open; only the one with the keyboard answers.
+    if (!this.focus.is_focused() && !this.editing) return;
+    // The list of drawings has no canvas to zoom: the keys keep their Herdr meaning there.
+    if (this.status !== "ready") return run(`app.${command}`);
+    if (command === "zoom_reset") return this.setZoom(1, null, cx);
+    this.zoomBy(command === "zoom_in" ? ZOOM_STEP : 1 / ZOOM_STEP, null, cx);
+  }
+
   onKey(e, cx) {
     if (this.editing) {
       if (e.key === "escape") this.endEdit(cx, {});
@@ -1271,7 +1283,7 @@ export default class Excalidraw extends View {
     if (k === "cmd-z" || k === "ctrl-z") return this.undo(cx);
     if (k === "cmd-shift-z" || k === "cmd-y" || k === "ctrl-y") return this.redo(cx);
     if (k === "cmd-a" || k === "ctrl-a") { this.tool = "selection"; this.selected = new Set(this.elements().filter((el) => !(el.type === "text" && el.containerId)).map((el) => el.id)); cx.notify(this.liveView); cx.notify(); return; }
-    // Herdr owns cmd-= / cmd-- / cmd-0 (its own zoom); the canvas zooms with shift-0 and the wheel.
+    // cmd-= / cmd-- / cmd-0 never arrive here: keys.json turns them into commands (onCommand).
     // Shift+1 / Shift+0 arrive as "!" / ")" with shift already consumed (US layout), or as the
     // digit with shift held on layouts that type something else there.
     const plain = !e.modifiers.platform && !e.modifiers.control && !e.modifiers.alt;
